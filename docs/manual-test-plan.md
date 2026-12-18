@@ -48,6 +48,9 @@ This plan supplements automated unit/integration/UI tests. Complete it on physic
 | 32 | Undo of an externally changed moved file restores its current contents; changing folders or closing the app clears the undo stack | | | | |
 | 33 | `trash` is an ordinary direct subfolder; the app never sends moved files to the operating-system recycle bin | | | | |
 | 34 | In disposable legacy settings/profile data, eligible R/`trash` migration happens once; occupied key/name or 12 slots prevent insertion | | | | |
+| 35 | Zoom above 100 % with the wheel and `+` / `-`, then return exactly to fit view; repeat after full-resolution loading and verify zoom-out never goes below fit | | | | |
+| 36 | The image-panel button is rightmost; its left-pointing triangle expands and right-pointing triangle collapses; the button state and icon stay in sync when using `F2` | | | | |
+| 37 | At a 1100 px window width, the progress bar occupies 45–65 % of the window width; filename and count are separated by spacing and a vertical divider | | | | |
 
 ## Release-specific checks
 

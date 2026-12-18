@@ -1,11 +1,13 @@
 # Handoff – VueChoixGarde
 
-Status: Phase 8 packaging/CI/release documentation remains in progress. The latest Zielordner-Management implementation (FR-100–FR-104) is complete in the working tree; Linux verification: 382 pytest passed, 1 Windows-only skip, Ruff format/check and Pyright pass. The QtNetwork bundle decision, Phase 7 visual/translation review, and cross-platform manual validation remain open. No commit was created.
+Aktualisierung 2026-12-18: Die Abschnitte 1–17 beschreiben den Stand bis Zielordner-Management. Seitdem sind Move-Slots/Undo, Bilderpanel und Zoom im Code vorhanden (Abschnitt 18); geplant sind Zoom-Fix, Toolbar-Änderungen und die Ordneransicht (Abschnitt 19). Das Git-Working-Tree war zu Beginn der Sitzung sauber (Branch `main`, GitHub `Dalada89/VueChoixGarde`).
+
+Status (älterer Stand): Phase 8 packaging/CI/release documentation remains in progress. The latest Zielordner-Management implementation (FR-100–FR-104) is complete in the working tree; Linux verification: 382 pytest passed, 1 Windows-only skip, Ruff format/check and Pyright pass. The QtNetwork bundle decision, Phase 7 visual/translation review, and cross-platform manual validation remain open. No commit was created.
 Zweck: Fortsetzung der Arbeit auf einem anderen Rechner bzw. in einer neuen Sitzung.
 
 ## 1. Ziel des Projekts
 
-VueChoixGarde soll gemäß `docs/requirements.md` (SRS v0.6) als **lokal laufende Desktop-App** umgesetzt werden.
+VueChoixGarde soll gemäß `docs/requirements.md` (aktuell SRS v0.8, geplant v0.9; zuerst v0.6, siehe Abschnitt 18) als **lokal laufende Desktop-App** umgesetzt werden.
 
 ## 2. Arbeitsweise / Präferenzen
 
@@ -90,7 +92,8 @@ Phase 1 checks passed: `ruff format --check`, `ruff check`, `pyright` (0 errors)
 3. ~~Phase 2 – Keyboard prototype~~ (implemented and automatically verified; pending manual platform tests are listed in Section 9).
 4. ~~Phase 3 – `ports`, `fsops`, `store`, core follow-ups, and unit/integration tests~~ (completed; details in Section 10).
 5. ~~Phase 4 – `app` use cases and orchestration, crash recovery, FR-070 reconciliation, fault-injection tests, and `applog`~~ (implemented and verified; details in Section 11).
-6. Next: Phase 5 – image display (`imaging`), bootstrap, and the PySide6 main UI; preserve the documented exclusions and pending cross-platform keyboard validation.
+6. ~~Phase 5 bis Zielordner-Management~~ (erledigt, Abschnitte 12–17), danach Move-Slots, Bilderpanel und Zoom (Abschnitt 18).
+7. **Aktuell:** Pläne aus Abschnitt 19 in der dort genannten Reihenfolge abarbeiten: `zoom-fix-und-toolbar-ui.md` (sofort), `slot-view-requirements.md` (nach Freigabe), dann `slot-view-core.md`, dann `slot-view-ui.md`.
 
 ## 8. Einstieg in der neuen Sitzung
 
@@ -284,3 +287,60 @@ Implementierung gemäß `.deutschlandgpt/plans/zielordner-umbenennen-loeschen.md
 - `git diff --check`: bestanden.
 - AK 21: `test_saved_slot_rename_moves_folder_and_copy_register`; AK 22: `test_interrupted_physical_rename_is_recovered_before_session_use` und `test_journaled_rename_without_physical_move_is_rolled_back_on_open`; AK 23: `test_folder_delete_confirmation_defaults_to_cancel_and_shows_foreign_names` (inkl. Escape) sowie Submission-Test in `test_settings_dialog.py`; AK 24: `test_foreign_entries_are_preserved_when_destination_is_detached`.
 - Manuelle Plattformprüfungen bleiben offen: Windows-Rename bei im Explorer geöffnetem Ordner sowie macOS/APFS-Rename nur mit geänderter Groß-/Kleinschreibung. Sie sind in `docs/manual-test-plan.md` notiert. Kein Commit erstellt.
+
+## 18. Stand seit Abschnitt 17 (im Code und in der SRS v0.8 vorhanden; per Code- und SRS-Lesen verifiziert, Tests nicht neu ausgeführt)
+
+- **Move-Modus und Undo** (SRS Abschnitt 5.11, FR-120–FR-127, ADR 0003 `docs/adr/0003-move-mode-as-limited-exception.md`, Plan `.deutschlandgpt/plans/verschieben-trash.md`): Slots haben den Modus Copy oder Move; fünfter Standard-Slot `R` / `trash` (Move, hellrot). Verschobene Dateien stehen **nicht** im Kopierregister und werden von der App nie gelöscht (FR-125); der Undo-Stapel (`Strg+Z`) lebt nur im Speicher der Sitzung (`FolderService._move_undo_stack`), Wiederherstellung über `FileSystemPort.undo_move_file_group(source_root, destination_folder, move_names, copy_names, fingerprints)`. Verschobene Dateien gelten beim Löschen eines Zielordners als fremde Einträge.
+- **Bilderpanel** (Abschnitt 5.12, FR-130–FR-134, `ui/image_list.py`, Plan `navigation-liste-zoom.md`): Dock rechts mit allen Dateinamen, Sprung per Klick, `F2` zum Ein-/Ausblenden, Sterne für Auswahl in Copy-Slots (mehr als drei: drei Sterne plus Punkte).
+- **Zoom** (Abschnitt 5.13, FR-140–FR-146, `ui/zoom.py`, `ui/image_view.py`): Mausrad und `+`/`-`, Faktor 1,25/0,8, Bereich 1,0 (Fit) bis 8,0, Ankerpunkt unter dem Mauszeiger; ab Faktor > 1,5 wird das Bild in voller Auflösung nachgeladen (`main_window._on_zoom_changed`, `ImageView.set_full_resolution_image`). Schnelle Navigation dekodiert übersprungene Bilder nicht (FR-026, NFR-015). Pläne `navigation-liste-zoom.md`, `pfeiltasten-navigation-fokus.md`.
+- RAW-Sidecars (`.nef` u. a.) werden mit dem Bild kopiert/verschoben (FR-043, NFR-031).
+- SRS-Hinweis: Die Änderungshistorie führt 0.8 vor 0.7 (wird in SRS v0.9 geradegezogen).
+- Review: `.deutschlandgpt/reviews/2026-10-21-final-review.md` (nicht neu gelesen).
+- Dateien: `src/vuechoixgarde/ui/main_window.py` (ca. 1405 Zeilen) und `app/service.py` (ca. 1211 Zeilen) sind groß; immer gezielt per `searchFiles`/`readFile` mit `offset`/`limit` lesen.
+
+## 19. Besprochene Änderungen und Pläne (2026-12-18)
+
+Arbeitsprogramm: `.deutschlandgpt/plans/plan-3744764a.md`. Pläne im Format des Skills `plan-handoff`; Ausführung mit `plan-execute` (Economy), Requirements-Plan durch die Strong-Stufe.
+
+| Plan | Inhalt | Reihenfolge |
+|---|---|---|
+| `plans/zoom-fix-und-toolbar-ui.md` | Zoom-Bug, Panel-Button rechts mit Dreieck-Icon, längerer Fortschrittsbalken | unabhängig, sofort |
+| `plans/slot-view-requirements.md` | SRS v0.9 (Abschnitt 5.14, FR-150–FR-158) und ADR 0004 | **ausgeführt 2026-12-18** (`docs/requirements.md` v0.9, `docs/adr/0004-slot-view-and-move-back.md`); Core/UI können starten |
+| `plans/slot-view-core.md` | Ordneransicht: Port, Dateisystem, Session, Service | nach Requirements |
+| `plans/slot-view-ui.md` | Ordneransicht: Kachel-Klick, Kontextmenü, `Strg+Slot-Taste`, Banner, Hervorhebung | nach Core und Zoom/Toolbar |
+
+**Freigaben:** Bis zur ausdrücklichen Freigabe des Nutzers keine Änderung an Code und `docs/requirements.md`.
+
+### Bug: Zoom kommt nicht zur Fit-Ansicht zurück
+- Symptom: Nach Hineinzoomen über die Schwelle der vollen Auflösung lässt sich nicht mehr bis zur fensterfüllenden Ansicht herauszoomen. Die Prozentwerte des Nutzers waren nur Beispiele.
+- Ursache (Codeanalyse, nicht per Lauf bestätigt): `ImageView.paintEvent`/`_clamp_offset` rechnen mit der Pixelgröße des aktuellen `QImage`, aber `_fit_scale()` stammt aus der kleinen Fit-Dekodierung (`_fit_image_size`). Nach dem Tausch auf das Volllauflösungsbild ist das Bild um deren Verhältnis zu groß. Der vorhandene Test (`tests/ui/test_keyboard.py` um Zeile 251) prüft nur `_fit_scale()`.
+- Fix: logische Anzeigegröße statt Pixelgröße; Mindestzoom bleibt 1,0; Test zuerst.
+
+### UI-Änderungen
+- Panel-Button ganz rechts in der oberen Leiste, Dreieck-Icon (Spitze links = ausklappen, rechts = einklappen); bei Komplikationen festes Icon belassen und nachfragen.
+- Fortschrittsbalken einzeilig deutlich länger (Ziel 50–60 %), Dateiname und „Ausgewählte Bilder“ klar getrennt; Alternative (zwei Zeilen, „k von n“ im Balken) nur auf Wunsch.
+
+### Feature: Ordneransicht (Slot View)
+- Zweck: nach dem Sortieren nur die Bilder eines Slots/Zielordners ansehen, Bilder daraus wieder entfernen.
+- Öffnen/Verlassen: Linksklick auf Slot-Kachel, Rechtsklick-Kontextmenü (später erweiterbar), `Strg + Slot-Taste` (Alt/Shift verworfen: Menü-Mnemonics/AltGr bzw. Zoom-/Großschreibung; feste Kürzel `Strg+Z/O/0/,` haben Vorrang), `Esc`. Keine Erweiterung der oberen Leiste, kein Mini-Ordner-Icon.
+- Kennzeichnung: Banner mit Text zwischen oberer Leiste und Bild, Rahmen in Slot-Farbe, aktive Kachel hervorgehoben, übrige Kacheln gedimmt; **kein** farbiger Gesamthintergrund.
+- Inhalt: Copy-Slot = Bilder mit verifizierter verwalteter Kopie; Move-Slot = alle unterstützten Bilder im Zielordner (aus dem Dateisystem, auch nach Neustart).
+- Zähler, „k von n“, Fortschrittsbalken (1/n pro Schritt) und Bilderpanel beziehen sich nur auf die Ordnerbilder; Sterne bleiben global über alle Copy-Slots.
+- Entfernen: unmodifizierte Slot-Taste des aktiven Slots (kein `Entf`). Copy: Toggle-off wie bisher (FR-048/049). Move: Bild samt Sidecars zurück in den Quellordner (nur bei freiem Originalnamen, ohne Überschreiben; geteilte Sidecars bleiben; identische Sidecars im Quellordner werden im Zielordner entfernt). Danach nächstes Bild wie FR-123; leere Ansicht bleibt mit Hinweis stehen; leere Ansicht kann nicht betreten werden.
+- Start/Ende: Startbild = aktuelles Hauptbild, falls enthalten, sonst erstes; Rückkehr zum vorherigen Hauptbild. Ansicht wird nicht gespeichert.
+- Undo (vom Nutzer bestätigt, 2026-12-18): `Strg+Z` stellt in der Ordneransicht entfernte Bilder wieder her. Copy-Slot: erneut kopieren (nur bei verifizierter Kopie; eine veränderte Kopie ist nicht undo-bar). Move-Slot: Bild samt verschobenen Sidecars zurück in den Zielordner. Einträge liegen auf demselben Sitzungs-Undo-Stapel wie normale Moves (LIFO).
+- Sidecars beim Zurückverschieben (bewusst einfacher erster Stand, vom Nutzer akzeptiert): geteilte Sidecars bleiben im Zielordner, byte-identische im Quellordner werden im Zielordner entfernt, Namenskonflikt bricht ab.
+- Weitere Aktionen (Kopieren/Verschieben in andere Ordner aus der Ansicht) sind bewusst späterer Ausbau.
+- Voraussetzung im Requirements-Plan: NFR-001-Ausnahme (Zurückverschieben aus der Ordneransicht), ADR 0004.
+
+### Folgethemen / Risiken nach der Ordneransicht (bewusst nicht Teil der aktuellen Pläne)
+
+1. **Journal für Move-Operationen der Ordneransicht** (Zurückverschieben und dessen Undo, evtl. auch bestehendes Move/Undo): Bisher nur Rollback innerhalb der Operation, kein Journal wie bei Zielordner-Umbenennen (FR-101). Bei Absturz mitten in einer Operation kann eine Dateigruppe halb verschoben bleiben. Empfehlung: direkt nach der Ordneransicht als eigenen Plan angehen (Journal-Tabelle, Recovery beim Öffnen des Ordners, Tests mit Fault-Injection).
+2. **Sidecar-Versionslogik:** Bei abweichenden Sidecars soll künftig die neuere Version gewinnen (Dateizeit/Inhalt), statt bei Konflikt abzubrechen; eigenes Thema, vom Nutzer derzeit kaum genutzt.
+3. Weitere Aktionen in der Ordneransicht (Kopieren/Verschieben in andere Ordner) über das erweiterbare Kontextmenü.
+
+### Arbeitsweise-Hinweise (neu)
+- `dgpt.md` im Projektwurzelordner (neu, 2026-12-18) verpflichtet jeden Agenten, diesen Handoff zu Beginn zu lesen und nach jeder Änderung an Code, Requirements oder Plänen zu aktualisieren. Die Datei `.deutschlandgpt/anweisungen.md` enthält dieselbe Grundregel in Kurzform.
+- Pläne so schreiben, dass ein günstigeres Modell sie ohne eigene Entscheidungen ausführt; nur lesen, was nötig ist (große Dateien gezielt per Zeilenbereich), um das Nutzungskontingent zu schonen.
+- Requirements (`docs/requirements.md`) sind die Ground Truth und sollen den Code-Stand widerspiegeln; Änderungen am Verhalten zuerst in der SRS, dann im Code.
+- Offen/nicht neu verifiziert: aktuelle Testzahl nach Move/Panel/Zoom (letzter dokumentierter Lauf in Abschnitt 17: 382 passed, 1 skipped), manuelle Plattformprüfungen.
