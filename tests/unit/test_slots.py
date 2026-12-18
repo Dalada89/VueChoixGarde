@@ -1,3 +1,5 @@
+from typing import cast
+
 import pytest
 
 from vuechoixgarde.core.folder_names import FolderNameError
@@ -5,6 +7,7 @@ from vuechoixgarde.core.slots import (
     DEFAULT_SLOTS,
     ProfileError,
     Slot,
+    SlotMode,
     validate_slot_profile,
 )
 
@@ -36,7 +39,7 @@ def test_default_slots_have_unique_keys_colors_names_and_modes() -> None:
 
 def test_slot_mode_defaults_to_copy_and_invalid_mode_is_rejected() -> None:
     assert Slot("KeyW", None, "#000000").mode == "copy"
-    issues = validate_slot_profile((Slot("KeyW", None, "#000000", mode="archive"),))
+    issues = validate_slot_profile((Slot("KeyW", None, "#000000", mode=cast(SlotMode, "archive")),))
     assert len(issues) == 1
     assert issues[0].error is ProfileError.INVALID_MODE
     assert issues[0].slot_indexes == (0,)

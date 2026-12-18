@@ -394,20 +394,32 @@ def test_main_window_zoom_keys_and_control_zero(qtbot: QtBot, tmp_path: Path) ->
     [(Qt.Key.Key_Plus, "+"), (Qt.Key.Key_Minus, "-")],
 )
 def test_slot_binding_on_zoom_sign_takes_precedence(
-    qtbot: QtBot, tmp_path: Path, zoom_key: Qt.Key, zoom_text: str
+    qtbot: QtBot,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    zoom_key: Qt.Key,
+    zoom_text: str,
 ) -> None:
     runtime = replace(create_runtime(tmp_path / "app-data"), settings_writable=False)
     window = MainWindow(runtime)
     qtbot.addWidget(window)
     window.image_view.set_image(QImage(640, 480, QImage.Format.Format_RGB32))
-    window.view = SimpleNamespace(
-        snapshot=SimpleNamespace(
-            current_name="image.png",
-            profile=SimpleNamespace(slots=(SimpleNamespace(key_position="KeyW"),)),
-        )
+    monkeypatch.setattr(
+        window,
+        "view",
+        SimpleNamespace(
+            snapshot=SimpleNamespace(
+                current_name="image.png",
+                profile=SimpleNamespace(slots=(SimpleNamespace(key_position="KeyW"),)),
+            )
+        ),
     )
     pressed: list[tuple[int, str]] = []
-    window._slot_pressed = lambda index, name: pressed.append((index, name))
+    monkeypatch.setattr(
+        window,
+        "_slot_pressed",
+        lambda index, name: pressed.append((index, name)),
+    )
     window.show()
 
     _send_zoom_key(

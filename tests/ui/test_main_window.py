@@ -605,8 +605,10 @@ def test_ctrl_z_restores_move_and_updates_ui_without_playing_sound(
         ),
         timeout=8000,
     )
-    assert window.view.snapshot.image_index == 1
-    assert window.view.snapshot.image_count == 2
+    view = window.view
+    assert view is not None
+    assert view.snapshot.image_index == 1
+    assert view.snapshot.image_count == 2
     assert window.progress_text.text() == "1 of 2"
     assert window.filename_label.toolTip() == "IMG_1.png"
     assert window.image_list.image_model.rowCount() == 2

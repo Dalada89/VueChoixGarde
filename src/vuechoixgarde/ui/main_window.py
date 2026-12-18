@@ -977,7 +977,7 @@ class MainWindow(QMainWindow):
         def decode() -> DecodedImage:
             decode_full_resolution = getattr(decoder, "decode_full_resolution", None)
             if callable(decode_full_resolution):
-                return decode_full_resolution(path)
+                return cast(DecodedImage, decode_full_resolution(path))
             return decoder.decode(path, max_width, max_height)
 
         self.workers.image_decoding.submit(

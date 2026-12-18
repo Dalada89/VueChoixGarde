@@ -3,7 +3,15 @@
 from collections.abc import Sequence
 from typing import override
 
-from PySide6.QtCore import QAbstractListModel, QModelIndex, QRect, QSize, Qt, Signal
+from PySide6.QtCore import (
+    QAbstractListModel,
+    QModelIndex,
+    QPersistentModelIndex,
+    QRect,
+    QSize,
+    Qt,
+    Signal,
+)
 from PySide6.QtGui import QBrush, QColor, QFontMetrics, QPainter, QPalette
 from PySide6.QtWidgets import (
     QApplication,
@@ -31,12 +39,16 @@ class ImageListModel(QAbstractListModel):
         self._current_index: int | None = None
 
     @override
-    def rowCount(self, parent: QModelIndex | None = None) -> int:
+    def rowCount(self, parent: QModelIndex | QPersistentModelIndex | None = None) -> int:
         if parent is not None and parent.isValid():
             return 0
         return len(self._names)
 
-    def data(self, index: QModelIndex, role: int = Qt.ItemDataRole.DisplayRole) -> object:
+    def data(
+        self,
+        index: QModelIndex | QPersistentModelIndex,
+        role: int = Qt.ItemDataRole.DisplayRole,
+    ) -> object:
         if not index.isValid() or not 0 <= index.row() < len(self._names):
             return None
         row = index.row()
@@ -96,7 +108,9 @@ class ImageListModel(QAbstractListModel):
         if index is not None and not 0 <= index < len(self._names):
             raise IndexError(index)
         previous, self._current_index = self._current_index, index
-        for row in {previous, index} - {None}:
+        for row in {previous, index}:
+            if row is None:
+                continue
             model_index = self.index(row, 0)
             self.dataChanged.emit(
                 model_index,
@@ -112,7 +126,12 @@ class ImageListDelegate(QStyledItemDelegate):
     _OVERFLOW_WIDTH = 20
     _HORIZONTAL_PADDING = 8
 
-    def paint(self, painter: QPainter, option: QStyleOptionViewItem, index: QModelIndex) -> None:
+    def paint(
+        self,
+        painter: QPainter,
+        option: QStyleOptionViewItem,
+        index: QModelIndex | QPersistentModelIndex,
+    ) -> None:
         painter.save()
         row_rect = option.rect
         current = index.data(Qt.ItemDataRole.BackgroundRole)
@@ -174,7 +193,11 @@ class ImageListDelegate(QStyledItemDelegate):
         painter.restore()
 
     @override
-    def sizeHint(self, option: QStyleOptionViewItem, index: QModelIndex) -> QSize:
+    def sizeHint(
+        self,
+        option: QStyleOptionViewItem,
+        index: QModelIndex | QPersistentModelIndex,
+    ) -> QSize:
         size = super().sizeHint(option, index)
         return QSize(size.width(), max(24, size.height()))
 
