@@ -76,6 +76,129 @@ def _open_two_image_window(qtbot: QtBot, tmp_path: Path) -> MainWindow:
     return window
 
 
+def _open_slot_view(
+    qtbot: QtBot,
+    tmp_path: Path,
+    *,
+    mode: SlotMode,
+    selected_name: str,
+    source_names: tuple[str, ...] = ("IMG_1.png", "IMG_2.png"),
+) -> tuple[MainWindow, Path, Path]:
+    source = tmp_path / "source"
+    source.mkdir()
+    for index, name in enumerate(source_names):
+        Image.new("RGB", (12, 8), (index * 40, 80, 120)).save(source / name)
+    runtime = create_runtime(tmp_path / "app-data")
+    runtime.service.save_preferences(
+        reopen_last_folder=False,
+        sort_direction="asc",
+        global_slot_template=(Slot("KeyW", "Sorted", "#FF7B7B", mode),),
+    )
+    window = MainWindow(runtime)
+    qtbot.addWidget(window)
+    window.show()
+    window._open_folder(source)
+    qtbot.waitUntil(lambda: window.view is not None, timeout=5000)
+
+    qtbot.waitUntil(
+        lambda: (
+            window._slot_status_requested is None
+            and not window._slot_status_in_flight
+            and not window._neighbor_decode_timer.isActive()
+        ),
+        timeout=5000,
+    )
+    plan = runtime.service.plan_slot(selected_name, 0)
+    runtime.service.execute_plan(plan, confirmed_modified=False)
+
+    view = runtime.service.enter_slot_view(0)
+    window.view = view
+    window._request_neighborhood(view)
+    return window, source, source / "Sorted"
+
+
+def _close_window(qtbot: QtBot, window: MainWindow) -> None:
+    if window._ready_to_close:
+        return
+    window.close()
+    qtbot.waitUntil(
+        lambda: window._ready_to_close and not window.isVisible(),
+        timeout=5000,
+    )
+
+
+def test_move_slot_view_loads_image_missing_from_source_scan(qtbot: QtBot, tmp_path: Path) -> None:
+    window, source, destination = _open_slot_view(
+        qtbot,
+        tmp_path,
+        mode=SlotMode.MOVE,
+        selected_name="IMG_1.png",
+    )
+    try:
+        destination_image = destination / "IMG_1.png"
+        assert not (source / "IMG_1.png").exists()
+
+        qtbot.waitUntil(
+            lambda: (
+                window.cache.get(destination_image) is not None
+                or window.image_view.message == text("decode_missing")
+            ),
+            timeout=5000,
+        )
+
+        assert window.cache.get(destination_image) is not None
+    finally:
+        _close_window(qtbot, window)
+
+
+def test_copy_slot_view_loads_managed_copy_from_destination(qtbot: QtBot, tmp_path: Path) -> None:
+    window, _, destination = _open_slot_view(
+        qtbot,
+        tmp_path,
+        mode=SlotMode.COPY,
+        selected_name="IMG_1.png",
+        source_names=("IMG_1.png",),
+    )
+    try:
+        destination_image = destination / "IMG_1.png"
+        qtbot.waitUntil(lambda: window.image_view.image is not None, timeout=5000)
+
+        assert window.cache.get(destination_image) is not None
+    finally:
+        _close_window(qtbot, window)
+
+
+def test_full_resolution_slot_view_uses_current_path(qtbot: QtBot, tmp_path: Path) -> None:
+    window, _, destination = _open_slot_view(
+        qtbot,
+        tmp_path,
+        mode=SlotMode.COPY,
+        selected_name="IMG_1.png",
+        source_names=("IMG_1.png",),
+    )
+    try:
+        destination_image = destination / "IMG_1.png"
+        qtbot.waitUntil(lambda: window.image_view.image is not None, timeout=5000)
+
+        window._on_zoom_changed(2.0)
+        qtbot.waitUntil(lambda: window._full_resolution_cache is not None, timeout=5000)
+
+        assert window._full_resolution_cache is not None
+        assert window._full_resolution_cache[0] == destination_image
+    finally:
+        _close_window(qtbot, window)
+
+
+def test_main_view_loads_image_from_source_folder(qtbot: QtBot, tmp_path: Path) -> None:
+    window = _open_two_image_window(qtbot, tmp_path)
+    source_image = tmp_path / "source" / "IMG_1.png"
+
+    try:
+        assert window.cache.get(source_image) is not None
+    finally:
+        _close_window(qtbot, window)
+
+
 def _send_wheel(view, position: QPoint, delta: int = 120) -> None:
     global_position = QPointF(view.mapToGlobal(position))
     event = QWheelEvent(

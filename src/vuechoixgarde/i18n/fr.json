@@ -88,7 +88,9 @@
   "image_list_toggle_tooltip": "Afficher ou masquer la liste des images (F2)",
   "image_list_toggle_accessible": "Afficher ou masquer la liste des images",
   "help_shortcuts": "→ / ← : image suivante / précédente\nF1 : aide\nF5 : actualiser\nÉchap : fermer cette boîte de dialogue\nCtrl+, : paramètres\nCtrl+O : ouvrir un dossier source",
-  "help_behavior": "Une touche d’emplacement ajoute ou supprime une copie ; seuls les emplacements en mode Déplacer modifient les fichiers source. Ctrl+Z annule les déplacements uniquement pendant la session du dossier actuel ; changer de dossier efface la pile d’annulation. La destination « trash » est un dossier ordinaire que vous pouvez vider vous-même ou déplacer dans la corbeille du système. Toute suppression de copie modifiée doit être confirmée. Avec une disposition non américaine, appuyez une fois sur chaque touche pour apprendre son étiquette ; une touche morte peut temporairement apprendre un caractère composé. Ouvrez le dossier des journaux depuis Paramètres → Général.",
+  "help_behavior": "Une touche d’emplacement ajoute ou supprime une copie ; seuls les emplacements en mode Déplacer modifient les fichiers source. Ctrl+Z annule les déplacements et les suppressions depuis la vue d’emplacement uniquement pendant la session du dossier actuel ; changer de dossier efface la pile d’annulation. La destination « trash » est un dossier ordinaire que vous pouvez vider vous-même ou déplacer dans la corbeille du système. Toute suppression de copie modifiée doit être confirmée. Avec une disposition non américaine, appuyez une fois sur chaque touche pour apprendre son étiquette ; une touche morte peut temporairement apprendre un caractère composé. Ouvrez le dossier des journaux depuis Paramètres → Général.",
+  "help_slot_view_title": "Vue d’emplacement",
+  "help_slot_view": "Ouvrez une vue d’emplacement disponible en cliquant sa tuile, en choisissant « Afficher uniquement ce dossier » dans son menu contextuel ou en appuyant sur Ctrl et la touche de l’emplacement. Sous macOS, utilisez Cmd ; Qt associe cette touche au même raccourci grâce à sa permutation standard des modificateurs. Appuyez sur Échap, sur le même raccourci Ctrl+emplacement, cliquez la tuile active ou choisissez « Afficher toutes les images » pour revenir. Dans la vue, la touche de l’emplacement actif en mode Copier supprime sa copie gérée actuelle ; en mode Déplacer, elle renvoie l’image dans le dossier source. Les autres touches d’emplacement ne modifient aucun fichier. Ctrl+Z, Ctrl+O, Ctrl+0 et Ctrl+, sont prioritaires sur un emplacement attribué à la même position physique. Ctrl+Z annule les suppressions de la vue uniquement pendant la session du dossier actuel. La suppression d’une copie modifiée doit être confirmée et ne peut pas être annulée.",
   "help_slot_accessible": "Emplacement {key}, destination {name}",
   "no_name": "Sans nom",
   "language": "Langue",
@@ -151,5 +153,16 @@
   "partial_settings_save_failed": "Les paramètres globaux sont enregistrés, mais pas les emplacements du profil. Vérifiez-les puis réessayez.",
   "image_accessible": "Aperçu de l’image actuelle",
   "progress_accessible": "Position et nombre total d’images",
-  "slot_accessible": "Emplacement {key}, destination {name}, état {state}"
+  "slot_accessible": "Emplacement {key}, destination {name}, état {state}",
+  "slot_view_error_no_folder": "Ouvrez d’abord un dossier source.",
+  "slot_view_error_missing": "Le dossier de destination de cet emplacement est absent.",
+  "slot_view_error_empty": "Ce dossier de destination ne contient aucune image prise en charge.",
+  "slot_view_error_busy": "Cette vue d’emplacement ne peut pas être ouverte pendant une autre opération.",
+  "slot_view_menu_open": "Afficher uniquement ce dossier",
+  "slot_view_menu_leave": "Afficher toutes les images",
+  "slot_view_other_slot": "La touche {key} correspond à un autre emplacement ; aucune modification dans cette vue.",
+  "slot_view_banner": "Emplacement {key} · {name} · {count} images",
+  "slot_view_banner_hint": "Échap : revenir à toutes les images · {key} : retirer de ce dossier",
+  "slot_view_empty": "Il ne reste aucune image dans cet emplacement. Appuyez sur Échap pour revenir à toutes les images.",
+  "slot_view_tile_tooltip": "Clic : afficher uniquement ce dossier · Ctrl+{key}"
 }

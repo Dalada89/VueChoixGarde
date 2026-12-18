@@ -23,8 +23,18 @@ Run these checks in VueChoixGarde with generated images in a disposable source f
 
 1. Confirm the default profile exposes the R slot for `trash` in Move mode. Press its physical R position on a current image; verify the image leaves the source list, appears in the `trash` subfolder, and the app does not open or use the operating-system recycle bin.
 2. Press Ctrl+Z once. Verify the image returns to the sorted list and becomes current, with updated progress and no undo sound. Repeat after multiple moves to confirm last-in, first-out behavior.
-3. Confirm Ctrl+Z does nothing to source files when there is no move to undo. Change to another source folder or close the app after a move and confirm the prior session's undo is no longer available.
+3. Confirm Ctrl+Z does nothing to source files when there is no move or slot-view removal to undo. Change to another source folder or close the app after a move and confirm the prior session's undo is no longer available.
 4. Hold a slot key long enough to generate auto-repeat and confirm a move occurs only once. Test Ctrl+Z while a text field or modal dialog has focus and confirm the shortcut does not trigger a slot action.
+
+## Slot-view shortcuts and file actions
+
+Run these checks with generated files in a disposable source folder. The automated UI suite checks the modifier flags; this checklist verifies real keyboard and platform behavior.
+
+1. Open a ready Copy slot by clicking its tile, using **Show only this folder** in the context menu, and pressing `Ctrl`+the slot key. Toggle the keyboard shortcut again to leave. On macOS, use `Cmd`; Qt's default modifier swap maps physical Cmd to `ControlModifier` (unless `AA_MacDontSwapCtrlAndMeta` is enabled). Record this check only after testing on a Mac; it is not verified in this workspace.
+2. In a Copy slot view, press the active slot key: verify only the managed copy is removed, the source bytes remain unchanged, the list advances, and `Ctrl+Z` restores the copy. In a Move slot view, press the active key: verify the image returns to the source and `Ctrl+Z` moves it back to the destination within the same folder session.
+3. In the W view, press another configured slot key (for example R): verify no files change and the localized status message appears. Remove the last image and confirm the view stays open with its empty-state message until `Esc` returns to all images.
+4. With Z, O, 0 or comma assigned to slots, verify `Ctrl+Z`, `Ctrl+O`, `Ctrl+0` and `Ctrl+,` keep priority over matching slot shortcuts (Undo, open-folder, reset-zoom and settings respectively); open those slots by clicking their tiles. Confirm Meta alone and Control+Meta do not open a slot view. Verify `F2` and arrow navigation continue to work in the active list.
+5. Check the banner's slot, destination and count, the slot-coloured frame and active tile, dimmed inactive tiles, and readable contrast. Do not use color alone to identify state.
 
 ## Results
 

@@ -94,6 +94,11 @@ def main_window_key_filter_enabled() -> bool:
     return True
 
 
+def is_slot_view_shortcut(modifiers: Qt.KeyboardModifier, auto_repeat: bool) -> bool:
+    """Return whether this is an exact, non-repeating Ctrl slot-view shortcut."""
+    return modifiers == Qt.KeyboardModifier.ControlModifier and not auto_repeat
+
+
 def is_image_list_toggle_key(event: QKeyEvent) -> bool:
     """Return whether this is an unmodified F2 image-list toggle press."""
     return event.key() == Qt.Key.Key_F2 and not event.modifiers()

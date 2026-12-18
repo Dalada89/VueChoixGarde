@@ -52,6 +52,13 @@ This plan supplements automated unit/integration/UI tests. Complete it on physic
 | 36 | The image-panel button is rightmost; its left-pointing triangle expands and right-pointing triangle collapses; the button state and icon stay in sync when using `F2` | | | | |
 | 37 | At a 1100 px window width, the progress bar occupies 45–65 % of the window width; filename and count are separated by spacing and a vertical divider | | | | |
 
+| 38 | Open a ready slot view by tile, context menu and `Ctrl`+slot key; toggle/leave with `Esc` and the same shortcut. On macOS, physical `Cmd` is expected to arrive as `ControlModifier` through Qt's default modifier swap (unless `AA_MacDontSwapCtrlAndMeta` is enabled); this is not verified in this workspace and requires a real Mac run. | | | | |
+| 39 | Verify the banner names the active slot, destination and count, has an accessible name, and stays above the image area; verify the image frame and active tile use the slot color, inactive tiles are dimmed and text remains readable. | | | | |
+| 40 | In a Copy slot view, the active slot key removes only the current managed copy, advances the view and preserves source bytes; `Ctrl+Z` restores it during the current folder session. | | | | |
+| 41 | In a Move slot view, the active slot key returns the image to source, leaves the view open (including after the last image), and `Ctrl+Z` moves it back to the destination. | | | | |
+| 42 | In a W view, another slot key (for example R) changes no files and shows the localized status message; `Esc` leaves an empty slot view; `F2` and arrows still operate on the active list. | | | | |
+| 43 | With Z, O, 0 or comma assigned to slots, `Ctrl+Z`, `Ctrl+O`, `Ctrl+0` and `Ctrl+,` keep priority over matching slot shortcuts (Undo, open-folder, reset-zoom and settings); those slots remain openable by tile. Meta alone and Control+Meta do not open a slot view. | | | | |
+
 ## Release-specific checks
 
 | Check | Linux | Windows | macOS | Notes |

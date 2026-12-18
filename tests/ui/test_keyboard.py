@@ -84,6 +84,27 @@ def test_control_z_is_not_a_slot_press_for_a_z_slot() -> None:
     assert not data.triggers_slot
 
 
+@pytest.mark.parametrize(
+    ("native_scan_code", "position", "text"),
+    [(0x19, "KeyW", "w"), (0x26, "KeyA", "a"), (0x27, "KeyS", "s")],
+)
+def test_control_slot_shortcut_preserves_physical_slot_position(
+    native_scan_code: int, position: str, text: str
+) -> None:
+    data = keyboard_event_from_raw(
+        native_scan_code=native_scan_code,
+        native_virtual_key=0,
+        modifiers=Qt.KeyboardModifier.ControlModifier,
+        auto_repeat=False,
+        text=text,
+        platform=NativeKeyPlatform.LINUX,
+    )
+
+    assert data.position == position
+    assert data.modifier_active
+    assert not data.triggers_slot
+
+
 def test_keypad_modifier_does_not_count_as_a_modifier(qtbot: QtBot) -> None:
     qtbot.addWidget(QWidget())
     data = keyboard_event_data(

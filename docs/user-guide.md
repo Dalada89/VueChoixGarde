@@ -20,7 +20,7 @@ Application settings, profiles, the copy register and logs are stored in the cur
 
 The image panel starts collapsed. Use the rightmost triangle button in the top bar (left-pointing to expand, right-pointing to collapse) or press `F2` to show or hide it. Zoom with the mouse wheel around the pointer or with `+` / `-` around the image centre; 100 % is the fit view, zoom-out stops there, and double-clicking the image or pressing `Ctrl+0` resets the zoom.
 
-Copy mode never changes source images or sidecars. Move mode deliberately changes the source folder: the image and exclusive sidecars leave it; a sidecar shared with another listed image is copied so that image keeps it. `Ctrl+Z` undoes the latest successful move in the current folder session, in reverse order. The undo stack is cleared when you change folders or close the app; there is no redo. If the original filename is occupied or a moved file is missing from its remembered destination, undo stops without changing files. Changed moved files are still restored with their current contents.
+Copy mode never changes source images or sidecars. Move mode deliberately changes the source folder: the image and exclusive sidecars leave it; a sidecar shared with another listed image is copied so that image keeps it. `Ctrl+Z` undoes the latest successful move or slot-view removal in the current folder session, in reverse order. The undo stack is cleared when you change folders or close the app; there is no redo. If the original filename is occupied or a moved file is missing from its remembered destination, undo stops without changing files. Changed moved files are still restored with their current contents.
 
 The default **R → trash** destination is an ordinary subfolder of the source folder, not the operating-system recycle bin. The app never moves files to the OS trash; empty or relocate `trash` yourself when desired.
 
@@ -36,6 +36,12 @@ In Settings → Slots → Select "Current folder profile" from the dropdown, cha
 
 Use **Delete destination…** on an unchanged saved profile slot to inspect its folder. If every entry is a verified managed copy, confirmation permanently deletes those copies and the now-empty folder; nothing goes to the recycle bin. Cancel is the default and Escape cancels. If the folder contains unknown, changed, hidden or non-file entries, the app leaves all files and the folder untouched and offers to remove only the slot assignment and register records. You can then review and delete the remaining files manually. If the folder changed after inspection, the app asks you to review the new state before acting. A missing folder only has its saved assignment and register information removed.
 
+## Slot view
+
+Open a ready destination as a slot view by clicking its tile, choosing **Show only this folder** from its context menu, or pressing `Ctrl` plus its slot key. On macOS, use `Cmd`; Qt's default modifier swap maps it to the same shortcut. Leave with `Esc`, the same `Ctrl`+slot shortcut, the active tile, or **Show all images** from the context menu.
+
+The banner identifies the active slot, destination and image count; the image frame and active tile use that slot's color, while other tiles are dimmed. In a Copy slot, its active key removes the current managed copy; in a Move slot, the active key returns the image to the source folder. Other slot keys do not change files. If the last image is removed, the view remains open with an empty-state message until you leave it. `Ctrl+Z`, `Ctrl+O`, `Ctrl+0` and `Ctrl+,` take precedence over a matching slot key; open a slot assigned to one of those keys by clicking its tile. `Ctrl+Z` undoes slot-view removals during the current folder session. Removing a modified copy requires confirmation and cannot be undone.
+
 ## Keyboard shortcuts and layout labels
 
 - Left / Right: previous / next image
@@ -44,7 +50,7 @@ Use **Delete destination…** on an unchanged saved profile slot to inspect its 
 - Escape: close the current dialog
 - Ctrl+,: open settings
 - Ctrl+O: open a source folder
-- Ctrl+Z: undo the latest move in the current folder session
+- Ctrl+Z: undo the latest move or slot-view removal in the current folder session
 - Slot keys: apply the configured Copy or Move action to the current image
 
 Slot actions use physical key positions. The initial captions use US-QWERTY characters; on a non-US layout, press a slot key once so the app can learn the character produced at that position. Until then its caption may be inaccurate even though the action position is fixed. A dead key can briefly cause a composed character to be learned. Reassign keys in Settings if needed. See the manual checklist for layout validation.

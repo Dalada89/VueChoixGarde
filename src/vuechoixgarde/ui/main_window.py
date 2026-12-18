@@ -5,7 +5,16 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import TypeVar, cast, override
 
-from PySide6.QtCore import QCoreApplication, QEvent, QLibraryInfo, QObject, Qt, QTimer, QTranslator
+from PySide6.QtCore import (
+    QCoreApplication,
+    QEvent,
+    QLibraryInfo,
+    QObject,
+    QPoint,
+    Qt,
+    QTimer,
+    QTranslator,
+)
 from PySide6.QtGui import (
     QCloseEvent,
     QFontMetrics,
@@ -27,6 +36,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QMainWindow,
+    QMenu,
     QMessageBox,
     QProgressBar,
     QPushButton,
@@ -43,6 +53,7 @@ from vuechoixgarde.app.results import (
     FolderManagementError,
     FolderManagementReason,
     SlotState,
+    SlotViewError,
     UseCaseStatus,
 )
 from vuechoixgarde.app.service import (
@@ -71,12 +82,14 @@ from vuechoixgarde.ui.image_list import ImageListPanel
 from vuechoixgarde.ui.image_view import ImageView
 from vuechoixgarde.ui.keyboard import (
     is_image_list_toggle_key,
+    is_slot_view_shortcut,
     is_zoom_reset_event,
     keyboard_event_data,
     main_window_key_filter_enabled,
     zoom_factor_from_event,
 )
 from vuechoixgarde.ui.settings_dialog import SettingsDialog, SettingsSubmission
+from vuechoixgarde.ui.slot_tile import SlotTile
 from vuechoixgarde.ui.sound import SoundPlayer
 from vuechoixgarde.ui.texts import set_language, text
 from vuechoixgarde.ui.workers import WorkerPools
@@ -97,6 +110,12 @@ _STATE_PRESENTATION = {
     SlotState.MODIFIED: ("!", "state_modified"),
     SlotState.CONFLICT: ("⚠", "state_conflict"),
     SlotState.FAULTY: ("x", "state_faulty"),
+}
+_SLOT_VIEW_ERROR_TEXT = {
+    SlotViewError.NO_FOLDER: "slot_view_error_no_folder",
+    SlotViewError.FOLDER_MISSING: "slot_view_error_missing",
+    SlotViewError.EMPTY: "slot_view_error_empty",
+    SlotViewError.BUSY: "slot_view_error_busy",
 }
 _DECODE_TEXT = {
     ImageDecodeErrorReason.MISSING: "decode_missing",
@@ -176,7 +195,8 @@ class MainWindow(QMainWindow):
         self._neighbor_decode_timer.timeout.connect(self._decode_neighbors)
         self._neighbor_decode_generation = 0
         self._neighbor_decode_paths: tuple[Path, ...] = ()
-        self._image_list_source_images: tuple[str, ...] | None = None
+        self._image_list_active_images: tuple[str, ...] | None = None
+        self._image_list_view_slot: int | None = None
         self._image_list_descending: bool | None = None
         self._image_list_names: tuple[str, ...] = ()
         self._closing = False
@@ -248,6 +268,30 @@ class MainWindow(QMainWindow):
         self.image_list_button.clicked.connect(self._toggle_image_list)
         top.addWidget(self.image_list_button)
         layout.addLayout(top)
+
+        self.slot_view_banner = QFrame()
+        self.slot_view_banner.setObjectName("slotViewBanner")
+        self.slot_view_banner.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        banner_layout = QHBoxLayout(self.slot_view_banner)
+        banner_layout.setContentsMargins(10, 6, 10, 6)
+        banner_layout.setSpacing(8)
+        self.slot_view_banner_stripe = QFrame()
+        self.slot_view_banner_stripe.setFixedWidth(6)
+        banner_layout.addWidget(self.slot_view_banner_stripe)
+        banner_text_layout = QVBoxLayout()
+        banner_text_layout.setContentsMargins(0, 0, 0, 0)
+        banner_text_layout.setSpacing(2)
+        self.slot_view_banner_text = QLabel()
+        self.slot_view_banner_text.setObjectName("slotViewBannerText")
+        self.slot_view_banner_text.setWordWrap(True)
+        banner_text_layout.addWidget(self.slot_view_banner_text)
+        self.slot_view_banner_hint = QLabel()
+        self.slot_view_banner_hint.setObjectName("slotViewBannerHint")
+        self.slot_view_banner_hint.setWordWrap(True)
+        banner_text_layout.addWidget(self.slot_view_banner_hint)
+        banner_layout.addLayout(banner_text_layout, 1)
+        self.slot_view_banner.hide()
+        layout.addWidget(self.slot_view_banner)
 
         self.image_view = ImageView(text("empty"))
         self.image_view.setAccessibleName(text("image_accessible"))
@@ -700,15 +744,45 @@ class MainWindow(QMainWindow):
         self.view = view
         snapshot = view.snapshot
         self._set_open_state(True)
-        source_images = snapshot.scan.images
+        active_slot = (
+            snapshot.profile.slots[snapshot.view_slot] if snapshot.view_slot is not None else None
+        )
+        if active_slot is None:
+            self.slot_view_banner.hide()
+            self.slot_view_banner.setAccessibleName("")
+            self.image_view.set_accent_color(None)
+        else:
+            key_label = (
+                displayed_key_label(
+                    active_slot.key_position, dict(view.settings.learned_key_labels)
+                )
+                or "?"
+            )
+            destination_name = active_slot.destination_name or text("no_name")
+            banner_text = text(
+                "slot_view_banner",
+                key=key_label,
+                name=destination_name,
+                count=snapshot.image_count,
+            )
+            banner_hint = text("slot_view_banner_hint", key=key_label)
+            self.slot_view_banner_text.setText(banner_text)
+            self.slot_view_banner_hint.setText(banner_hint)
+            self.slot_view_banner_stripe.setStyleSheet(f"background-color: {active_slot.color};")
+            self.slot_view_banner.setAccessibleName(f"{banner_text}. {banner_hint}")
+            self.slot_view_banner.show()
+            self.image_view.set_accent_color(active_slot.color)
+        active_images = snapshot.active_images
         if (
-            source_images != self._image_list_source_images
+            active_images != self._image_list_active_images
+            or snapshot.view_slot != self._image_list_view_slot
             or snapshot.descending != self._image_list_descending
         ):
             self._image_list_names = tuple(
-                sort_names(source_images, descending=snapshot.descending)
+                sort_names(active_images, descending=snapshot.descending)
             )
-            self._image_list_source_images = source_images
+            self._image_list_active_images = active_images
+            self._image_list_view_slot = snapshot.view_slot
             self._image_list_descending = snapshot.descending
             self.image_list.set_images(self._image_list_names)
         current_index = snapshot.image_index - 1 if snapshot.current_name is not None else None
@@ -728,7 +802,9 @@ class MainWindow(QMainWindow):
             self.progress.setRange(0, 0)
             self.star_label.hide()
             self.image_view.set_image(None)
-            self.image_view.set_message(text("empty_folder"))
+            self.image_view.set_message(
+                text("slot_view_empty") if snapshot.view_slot is not None else text("empty_folder")
+            )
         else:
             metrics = QFontMetrics(self.filename_label.font())
             display_name = metrics.elidedText(
@@ -824,7 +900,15 @@ class MainWindow(QMainWindow):
         snapshot = view.snapshot
         labels = dict(view.settings.learned_key_labels)
         for index, slot in enumerate(snapshot.profile.slots):
-            container = QFrame()
+            container = SlotTile(index)
+            is_active = snapshot.view_slot == index
+            container.setProperty("slotViewActive", is_active)
+            container.setProperty("slotDim", snapshot.view_slot is not None and not is_active)
+            style = container.style()
+            style.unpolish(container)
+            style.polish(container)
+            container.clicked.connect(self._slot_tile_clicked)
+            container.context_requested.connect(self._slot_tile_menu)
             row = QHBoxLayout(container)
             row.setContentsMargins(4, 2, 4, 2)
             stripe = QFrame()
@@ -833,6 +917,7 @@ class MainWindow(QMainWindow):
             stripe.setStyleSheet(f"background-color: {slot.color};")
             row.addWidget(stripe)
             key_label = displayed_key_label(slot.key_position, labels) or "?"
+            container.setToolTip(text("slot_view_tile_tooltip", key=key_label))
             key_widget = QLabel(key_label)
             key_widget.setObjectName("keyLabel")
             key_widget.setMinimumWidth(24)
@@ -860,6 +945,54 @@ class MainWindow(QMainWindow):
         slot_actions_enabled = self.runtime.register_available and not self._slot_operation_pending
         self.slot_panel.setEnabled(slot_actions_enabled)
 
+    def _slot_tile_clicked(self, slot_index: int) -> None:
+        if self.view is None:
+            self.statusBar().showMessage(text("slot_view_error_no_folder"), 5000)
+            return
+        if self.view.snapshot.view_slot == slot_index:
+            self._leave_slot_view()
+            return
+        self._open_slot_view(slot_index)
+
+    def _open_slot_view(self, slot_index: int) -> None:
+        if self.view is None:
+            self.statusBar().showMessage(text("slot_view_error_no_folder"), 5000)
+            return
+
+        def show_error(result: SessionView, _error: Exception | None) -> None:
+            slot_view_error = result.slot_view_error
+            if slot_view_error is None:
+                return
+            message_key = _SLOT_VIEW_ERROR_TEXT[slot_view_error]
+            self.statusBar().showMessage(text(message_key), 5000)
+
+        self._run_file(
+            lambda: self.runtime.service.enter_slot_view(slot_index),
+            show_error,
+        )
+
+    def _leave_slot_view(self) -> None:
+        if self.view is None:
+            self.statusBar().showMessage(text("slot_view_error_no_folder"), 5000)
+            return
+
+        def show_error(result: SessionView, _error: Exception | None) -> None:
+            slot_view_error = result.slot_view_error
+            if slot_view_error is None:
+                return
+            message_key = _SLOT_VIEW_ERROR_TEXT[slot_view_error]
+            self.statusBar().showMessage(text(message_key), 5000)
+
+        self._run_file(self.runtime.service.leave_slot_view, show_error)
+
+    def _slot_tile_menu(self, slot_index: int, position: QPoint) -> None:
+        is_active = self.view is not None and self.view.snapshot.view_slot == slot_index
+        action_key = "slot_view_menu_leave" if is_active else "slot_view_menu_open"
+        menu = QMenu(self)
+        action = menu.addAction(text(action_key))
+        action.triggered.connect(lambda _checked=False: self._slot_tile_clicked(slot_index))
+        menu.exec(position)
+
     def _request_neighborhood(self, view: SessionView) -> None:
         snapshot = view.snapshot
         current_name = snapshot.current_name
@@ -870,18 +1003,19 @@ class MainWindow(QMainWindow):
             self.image_view.set_image(None)
             self.image_view.set_message(text("empty_folder"))
             return
-        ordered = sort_names(snapshot.scan.images, descending=snapshot.descending)
+        ordered = sort_names(snapshot.active_images, descending=snapshot.descending)
         try:
             index = ordered.index(current_name)
         except ValueError:
             self.image_view.set_message(text("decode_missing"))
             return
         names = ordered[max(0, index - 2) : index + 3]
-        paths = tuple(Path(snapshot.source_path) / name for name in names)
+        image_root = Path(snapshot.image_root)
+        paths = tuple(image_root / name for name in names)
         generation = self.cache.begin_generation(paths)
         self._full_resolution_request = None
         self._full_resolution_cache = None
-        current_path = Path(snapshot.source_path) / current_name
+        current_path = image_root / current_name
         cached = self.cache.get(current_path)
         if cached is not None:
             self._show_decoded(cached)
@@ -937,12 +1071,7 @@ class MainWindow(QMainWindow):
             return
         if self._closing or generation != self.cache.generation:
             return
-        current = self.view.snapshot.current_name if self.view is not None else None
-        current_path = (
-            Path(self.view.snapshot.source_path) / current
-            if self.view is not None and current is not None
-            else None
-        )
+        current_path = self.view.snapshot.current_path if self.view is not None else None
         if error is not None:
             if path == current_path:
                 self.image_view.set_image(None)
@@ -957,10 +1086,9 @@ class MainWindow(QMainWindow):
         if scale <= 1.5 or self.view is None or self.image_view.image is None:
             return
         snapshot = self.view.snapshot
-        current_name = snapshot.current_name
-        if current_name is None:
+        path = snapshot.current_path
+        if path is None:
             return
-        path = Path(snapshot.source_path) / current_name
         generation = self.cache.generation
         request = (path, generation)
         if self._full_resolution_cache is not None and self._full_resolution_cache[0] == path:
@@ -993,12 +1121,7 @@ class MainWindow(QMainWindow):
     ) -> None:
         if error is not None or self._closing or generation != self.cache.generation:
             return
-        current = self.view.snapshot.current_name if self.view is not None else None
-        current_path = (
-            Path(self.view.snapshot.source_path) / current
-            if self.view is not None and current is not None
-            else None
-        )
+        current_path = self.view.snapshot.current_path if self.view is not None else None
         if path != current_path or not isinstance(result, DecodedImage):
             return
         self._full_resolution_cache = (path, result)
@@ -1013,6 +1136,25 @@ class MainWindow(QMainWindow):
             return
         if not self.runtime.register_available:
             return
+        if self.view is not None and self.view.snapshot.view_slot is not None:
+            active_slot_index = self.view.snapshot.view_slot
+            slot = self.view.snapshot.profile.slots[slot_index]
+            if slot_index != active_slot_index:
+                key = (
+                    displayed_key_label(
+                        slot.key_position, dict(self.view.settings.learned_key_labels)
+                    )
+                    or "?"
+                )
+                self.statusBar().showMessage(text("slot_view_other_slot", key=key), 1200)
+                return
+            if slot.mode is SlotMode.MOVE:
+                self._slot_operation_pending = True
+                self._run_file(
+                    lambda: self.runtime.service.remove_from_move_slot(image_name),
+                    lambda view, error: self._handle_move_slot_return(view, error, slot_index),
+                )
+                return
         self._slot_operation_pending = True
         self._run_file(
             lambda: self.runtime.service.plan_slot(image_name, slot_index),
@@ -1089,6 +1231,25 @@ class MainWindow(QMainWindow):
             box.setInformativeText(informative)
             box.setDetailedText(details)
             box.exec()
+        self._finish_slot_action()
+
+    def _handle_move_slot_return(
+        self, view: SessionView, error: Exception | None, slot_index: int
+    ) -> None:
+        if error is not None:
+            self._show_error(error)
+        else:
+            self._apply_view(view)
+            slot = view.snapshot.profile.slots[slot_index]
+            key = (
+                displayed_key_label(slot.key_position, dict(view.settings.learned_key_labels))
+                or "?"
+            )
+            self.statusBar().showMessage(
+                text("removed", key=key, name=slot.destination_name or ""), 2200
+            )
+            self.statusBar().setStyleSheet(f"color: {slot.color};")
+            self._slot_feedback_timer.start(2200)
         self._finish_slot_action()
 
     def _handle_undo_result(self, view: SessionView, previous_image_count: int) -> None:
@@ -1311,6 +1472,27 @@ class MainWindow(QMainWindow):
                 )
             event.accept()
             return
+        if (
+            event.key() == Qt.Key.Key_Escape
+            and not event.modifiers()
+            and not event.isAutoRepeat()
+            and self.view is not None
+            and self.view.snapshot.view_slot is not None
+        ):
+            self._leave_slot_view()
+            event.accept()
+            return
+        if is_slot_view_shortcut(event.modifiers(), event.isAutoRepeat()):
+            shortcut_data = keyboard_event_data(event)
+            if self.view is not None and shortcut_data.position is not None:
+                for index, slot in enumerate(self.view.snapshot.profile.slots):
+                    if slot.key_position == shortcut_data.position:
+                        if self._slot_operation_pending:
+                            self.statusBar().showMessage(text("busy_slot"), 1200)
+                        else:
+                            self._slot_tile_clicked(index)
+                        event.accept()
+                        return
         if (
             event.key() in (Qt.Key.Key_Right, Qt.Key.Key_Left)
             and not event.modifiers()

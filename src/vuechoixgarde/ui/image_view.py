@@ -1,7 +1,7 @@
 from typing import override
 
 from PySide6.QtCore import QPoint, QRectF, Qt, Signal
-from PySide6.QtGui import QImage, QMouseEvent, QPainter, QResizeEvent, QWheelEvent
+from PySide6.QtGui import QColor, QImage, QMouseEvent, QPainter, QPen, QResizeEvent, QWheelEvent
 from PySide6.QtWidgets import QFrame
 
 from vuechoixgarde.ui.zoom import ZoomState
@@ -15,6 +15,7 @@ class ImageView(QFrame):
         self._image: QImage | None = None
         self._fit_image_size: tuple[int, int] | None = None
         self._message = message
+        self._accent_color: QColor | None = None
         self._zoom_state = ZoomState()
         self._drag_position: QPoint | None = None
         self._drag_offset: tuple[float, float] = (0.0, 0.0)
@@ -56,12 +57,21 @@ class ImageView(QFrame):
         self._clamp_offset()
         self.update()
 
-    def set_message(self, message: str) -> None:
+    def set_message(self, message: str | None) -> None:
         self._image = None
         self._fit_image_size = None
-        self._message = message
-        self.setAccessibleDescription(message)
+        self._message = message or ""
+        self.setAccessibleDescription(self._message)
         self.reset_zoom()
+
+    def set_accent_color(self, color: str | None) -> None:
+        accent_color = QColor(color) if color is not None else None
+        if accent_color is not None and not accent_color.isValid():
+            accent_color = None
+        if self._accent_color == accent_color:
+            return
+        self._accent_color = accent_color
+        self.update()
 
     def reset_zoom(self) -> None:
         self._zoom_state.reset()
@@ -121,8 +131,12 @@ class ImageView(QFrame):
             if self._message:
                 painter.setPen(self.palette().color(self.foregroundRole()))
                 painter.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, self._message)
-            return
-        painter.drawImage(self.displayed_rect(), self._image)
+        else:
+            painter.drawImage(self.displayed_rect(), self._image)
+        if self._accent_color is not None:
+            painter.setPen(QPen(self._accent_color, 3))
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.drawRoundedRect(self.rect().adjusted(2, 2, -3, -3), 5.0, 5.0)
 
     def wheelEvent(self, event: QWheelEvent) -> None:  # noqa: N802
         if self._image is None or event.angleDelta().y() == 0:

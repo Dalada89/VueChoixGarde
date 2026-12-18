@@ -88,7 +88,9 @@
   "image_list_toggle_tooltip": "Show or hide image list (F2)",
   "image_list_toggle_accessible": "Show or hide image list",
   "help_shortcuts": "→ / ←: next / previous image\nF1: help\nF5: refresh\nEsc: close this dialog\nCtrl+,: settings\nCtrl+O: open a source folder",
-  "help_behavior": "A slot key adds or removes a copy; only slots in Move mode change source files. Ctrl+Z undoes moves only during the current folder session; changing folders clears the undo stack. The “trash” destination is an ordinary folder that you can empty yourself or move to your operating-system trash. Modified copies require confirmation. On non-US layouts, press each key once so its label is learned; a dead key may briefly learn a composed character. Open the log folder from Settings → General.",
+  "help_behavior": "A slot key adds or removes a copy; only slots in Move mode change source files. Ctrl+Z undoes moves and slot-view removals only during the current folder session; changing folders clears the undo stack. The “trash” destination is an ordinary folder that you can empty yourself or move to your operating-system trash. Modified copies require confirmation. On non-US layouts, press each key once so its label is learned; a dead key may briefly learn a composed character. Open the log folder from Settings → General.",
+  "help_slot_view_title": "Slot view",
+  "help_slot_view": "Open a ready slot view by clicking its tile, choosing “Show only this folder” from its context menu, or pressing Ctrl+the slot key. On macOS, use Cmd; Qt's default modifier swap maps it to the same shortcut. Press Esc, the same Ctrl+slot shortcut again, click the active tile, or choose “Show all images” to return. In the view, the active Copy slot key removes the current managed copy; the active Move slot key returns the image to the source folder. Other slot keys do not change files. Ctrl+Z, Ctrl+O, Ctrl+0 and Ctrl+, take precedence over a slot assigned to the same physical key. Ctrl+Z undoes slot-view removals only during the current folder session. Removing a modified copy requires confirmation and cannot be undone.",
   "help_slot_accessible": "Slot {key}, destination {name}",
   "no_name": "No name",
   "language": "Language",
@@ -151,5 +153,16 @@
   "partial_settings_save_failed": "Global settings were saved, but profile slots were not. Review the profile slots and save again.",
   "image_accessible": "Current image preview",
   "progress_accessible": "Image position and total count",
-  "slot_accessible": "Slot {key}, destination {name}, state {state}"
+  "slot_accessible": "Slot {key}, destination {name}, state {state}",
+  "slot_view_error_no_folder": "Open a source folder first.",
+  "slot_view_error_missing": "This slot's destination folder is missing.",
+  "slot_view_error_empty": "This destination folder contains no supported images.",
+  "slot_view_error_busy": "This slot view cannot be opened while another operation is running.",
+  "slot_view_menu_open": "Show only this folder",
+  "slot_view_menu_leave": "Show all images",
+  "slot_view_other_slot": "Key {key} belongs to another slot; nothing changed in this view.",
+  "slot_view_banner": "Slot {key} · {name} · {count} images",
+  "slot_view_banner_hint": "Esc: return to all images · {key}: remove from this folder",
+  "slot_view_empty": "No images remain in this slot. Press Esc to return to all images.",
+  "slot_view_tile_tooltip": "Click: show only this folder · Ctrl+{key}"
 }

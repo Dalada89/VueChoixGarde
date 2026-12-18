@@ -88,7 +88,9 @@
   "image_list_toggle_tooltip": "Bilderliste ein-/ausblenden (F2)",
   "image_list_toggle_accessible": "Bilderliste ein-/ausblenden",
   "help_shortcuts": "→ / ←: nächstes / vorheriges Bild\nF1: Hilfe\nF5: aktualisieren\nEsc: diesen Dialog schließen\nCtrl+,: Einstellungen\nCtrl+O: Quellordner öffnen",
-  "help_behavior": "Eine Slot-Taste fügt eine Kopie hinzu oder entfernt sie; nur Slots im Modus „Verschieben“ verändern Quelldateien. Strg+Z macht Verschiebungen nur während der aktuellen Ordnersitzung rückgängig; beim Ordnerwechsel wird der Undo-Stapel geleert. Der Zielordner „trash“ ist ein normaler Ordner, den Sie selbst leeren oder in den Papierkorb des Betriebssystems verschieben können. Für geänderte Kopien ist eine Bestätigung erforderlich. Bei Nicht-US-Tastaturlayouts jede Taste einmal drücken, damit ihre Beschriftung gelernt wird; eine tote Taste kann kurzzeitig ein zusammengesetztes Zeichen lernen. Den Protokollordner finden Sie unter Einstellungen → Allgemein.",
+  "help_behavior": "Eine Slot-Taste fügt eine Kopie hinzu oder entfernt sie; nur Slots im Modus „Verschieben“ verändern Quelldateien. Strg+Z macht Verschiebungen und Entfernungen in der Ordneransicht nur während der aktuellen Ordnersitzung rückgängig; beim Ordnerwechsel wird der Undo-Stapel geleert. Der Zielordner „trash“ ist ein normaler Ordner, den Sie selbst leeren oder in den Papierkorb des Betriebssystems verschieben können. Für geänderte Kopien ist eine Bestätigung erforderlich. Bei Nicht-US-Tastaturlayouts jede Taste einmal drücken, damit ihre Beschriftung gelernt wird; eine tote Taste kann kurzzeitig ein zusammengesetztes Zeichen lernen. Den Protokollordner finden Sie unter Einstellungen → Allgemein.",
+  "help_slot_view_title": "Ordneransicht",
+  "help_slot_view": "Öffnen Sie eine verfügbare Ordneransicht per Klick auf die Kachel, über das Kontextmenü „Nur diesen Ordner anzeigen“ oder mit Ctrl+Slot-Taste. Auf macOS verwenden Sie Cmd; die Standard-Tastenvertauschung von Qt ordnet Cmd demselben Shortcut zu. Mit Esc, erneutem Drücken der Ctrl+Slot-Taste, Klick auf die aktive Kachel oder „Alle Bilder anzeigen“ kehren Sie zurück. In der Ansicht entfernt die Taste des aktiven Slots im Modus „Kopieren“ die aktuelle verwaltete Kopie; im Modus „Verschieben“ gelangt das Bild zurück in den Quellordner. Andere Slot-Tasten ändern keine Dateien. Ctrl+Z, Ctrl+O, Ctrl+0 und Ctrl+, haben Vorrang vor Slot-Tasten mit derselben physischen Position. Ctrl+Z macht Slot-Entfernungen nur während der aktuellen Ordnersitzung rückgängig. Das Entfernen einer geänderten Kopie muss bestätigt werden und ist nicht rückgängig zu machen.",
   "help_slot_accessible": "Slot {key}, Ziel {name}",
   "no_name": "Kein Name",
   "language": "Sprache",
@@ -151,5 +153,16 @@
   "partial_settings_save_failed": "Globale Einstellungen wurden gespeichert, aber Profils-Slots nicht. Profil-Slots prüfen und erneut speichern.",
   "image_accessible": "Vorschau des aktuellen Bildes",
   "progress_accessible": "Bildposition und Gesamtzahl",
-  "slot_accessible": "Slot {key}, Zielordner {name}, Status {state}"
+  "slot_accessible": "Slot {key}, Zielordner {name}, Status {state}",
+  "slot_view_error_no_folder": "Zuerst einen Quellordner öffnen.",
+  "slot_view_error_missing": "Der Zielordner dieses Slots fehlt.",
+  "slot_view_error_empty": "Der Zielordner enthält keine unterstützten Bilder.",
+  "slot_view_error_busy": "Der Slot kann gerade nicht geöffnet werden.",
+  "slot_view_menu_open": "Nur diesen Ordner anzeigen",
+  "slot_view_menu_leave": "Alle Bilder anzeigen",
+  "slot_view_other_slot": "Taste {key} gehört zu einem anderen Slot; in dieser Ansicht wurde nichts geändert.",
+  "slot_view_banner": "Taste {key} · {name} · {count} Bilder",
+  "slot_view_banner_hint": "Esc: zurück · Taste {key}: aus dem Ordner entfernen",
+  "slot_view_empty": "Keine Bilder mehr in diesem Slot. Mit Esc zur Hauptansicht zurück.",
+  "slot_view_tile_tooltip": "Klick: nur diesen Ordner anzeigen · Strg+{key}"
 }

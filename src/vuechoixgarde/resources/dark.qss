@@ -16,6 +16,19 @@ QPushButton {
 }
 QPushButton:hover { background-color: #4A4A4A; }
 QFrame#slotStripe { background-color: palette(button); border-radius: 2px; }
+QFrame#slotViewBanner {
+    background-color: #383838;
+    border: 1px solid #686868;
+    border-radius: 5px;
+}
+QLabel#slotViewBannerText { color: #F2F2F2; font-weight: bold; }
+QLabel#slotViewBannerHint { color: #B0B0B0; }
+QFrame[slotViewActive="true"] {
+    border: 2px solid #F2F2F2;
+    border-radius: 5px;
+}
+QFrame[slotViewActive="true"] QLabel { font-weight: bold; }
+QFrame[slotDim="true"], QFrame[slotDim="true"] QLabel { color: #B0B0B0; }
 QLabel#busyLabel { color: #F2D06B; font-weight: bold; }
 QLabel#validationMessage { color: #FF8A80; }
 QLabel#keyLabel { font-weight: bold; }
