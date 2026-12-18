@@ -10,3 +10,4 @@
 - Added verified destination-folder deletion, foreign-entry detachment, stale-confirmation checks and multilingual UI prompts.
 - Moved settings saves to immutable UI-thread submissions so file workers never read Qt widgets.
 - Added Copy/Move slot modes, the R → `trash` Move default, RAW sidecar grouping, journaled Move recovery and session-only `Ctrl+Z` undo with localized feedback and help.
+- Fixed zoom returning to fit after full-resolution loading, moved the image-panel toggle to the far right of the top bar, and widened the progress bar.

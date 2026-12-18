@@ -449,6 +449,57 @@ def test_close_waits_for_in_flight_file_operation(qtbot: QtBot, tmp_path: Path) 
     assert runtime.service.session is None
 
 
+def test_progress_bar_is_wide_and_last_in_the_information_row(qtbot: QtBot, tmp_path: Path) -> None:
+    window = _open_two_image_window(qtbot, tmp_path)
+    window.resize(1100, 760)
+    window.show()
+    QApplication.processEvents()
+
+    assert window.progress.width() >= 0.45 * window.width()
+    assert window.progress.width() <= 0.65 * window.width()
+    label_after_filename = next(
+        label for label in (window.star_label, window.selected_label) if label.isVisible()
+    )
+    assert window.filename_label.geometry().right() + 12 <= label_after_filename.geometry().left()
+    assert window.progress_text.geometry().right() < window.progress.geometry().left()
+    visible_labels = (
+        window.filename_label,
+        window.star_label,
+        window.selected_label,
+        window.progress_text,
+    )
+    assert window.progress.geometry().left() > max(
+        label.geometry().left() for label in visible_labels if label.isVisible()
+    )
+    assert window.progress.geometry().right() > max(
+        label.geometry().right() for label in visible_labels if label.isVisible()
+    )
+
+    window.close()
+    qtbot.waitUntil(lambda: not window.isVisible(), timeout=5000)
+
+
+def test_image_list_button_is_rightmost_in_top_bar(qtbot: QtBot, tmp_path: Path) -> None:
+    window = MainWindow(create_runtime(tmp_path / "app-data"))
+    qtbot.addWidget(window)
+    window.show()
+    QApplication.processEvents()
+
+    assert window.image_list_button.x() > window.help_button.x()
+
+    window.close()
+    qtbot.waitUntil(lambda: not window.isVisible(), timeout=5000)
+
+
+def test_image_list_button_tooltip_is_translated(qtbot: QtBot, tmp_path: Path) -> None:
+    window = MainWindow(create_runtime(tmp_path / "app-data"))
+    qtbot.addWidget(window)
+
+    assert window.image_list_button.toolTip() == text("image_list_toggle_tooltip")
+
+    window.close()
+
+
 def test_image_list_dock_starts_collapsed_toggles_and_keeps_arrow_navigation(
     qtbot: QtBot, tmp_path: Path
 ) -> None:
@@ -465,13 +516,26 @@ def test_image_list_dock_starts_collapsed_toggles_and_keeps_arrow_navigation(
     qtbot.waitUntil(lambda: window.image_list.image_model.rowCount() == 3, timeout=5000)
     assert window.image_list_dock.isHidden()
     assert window.image_list_dock.features() == QDockWidget.DockWidgetFeature.NoDockWidgetFeatures
+    assert window.image_list_button.property("panelExpanded") is False
+    collapsed_icon = window.image_list_button.icon().pixmap(16, 16).toImage()
 
+    window.image_list_button.click()
+    qtbot.waitUntil(window.image_list_dock.isVisible)
+    assert window.image_list_button.property("panelExpanded") is True
+    expanded_icon = window.image_list_button.icon().pixmap(16, 16).toImage()
+    assert expanded_icon != collapsed_icon
+
+    window.image_list_button.click()
+    qtbot.waitUntil(window.image_list_dock.isHidden)
+    assert window.image_list_button.property("panelExpanded") is False
     window.image_list_button.click()
     qtbot.waitUntil(window.image_list_dock.isVisible)
     QTest.keyClick(window, Qt.Key.Key_F2)
     qtbot.waitUntil(window.image_list_dock.isHidden)
+    assert window.image_list_button.property("panelExpanded") is False
     QTest.keyClick(window, Qt.Key.Key_F2)
     qtbot.waitUntil(window.image_list_dock.isVisible)
+    assert window.image_list_button.property("panelExpanded") is True
 
     target = window.image_list.image_model.index(1, 0)
     QTest.mouseClick(

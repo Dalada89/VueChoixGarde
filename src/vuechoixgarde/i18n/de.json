@@ -85,6 +85,8 @@
   "profile_action_failed": "Profiländerung fehlgeschlagen. Bilddateien wurden nicht verändert.",
   "profile_action_done": "Profiländerung abgeschlossen.",
   "help": "Hilfe",
+  "image_list_toggle_tooltip": "Bilderliste ein-/ausblenden (F2)",
+  "image_list_toggle_accessible": "Bilderliste ein-/ausblenden",
   "help_shortcuts": "→ / ←: nächstes / vorheriges Bild\nF1: Hilfe\nF5: aktualisieren\nEsc: diesen Dialog schließen\nCtrl+,: Einstellungen\nCtrl+O: Quellordner öffnen",
   "help_behavior": "Eine Slot-Taste fügt eine Kopie hinzu oder entfernt sie; nur Slots im Modus „Verschieben“ verändern Quelldateien. Strg+Z macht Verschiebungen nur während der aktuellen Ordnersitzung rückgängig; beim Ordnerwechsel wird der Undo-Stapel geleert. Der Zielordner „trash“ ist ein normaler Ordner, den Sie selbst leeren oder in den Papierkorb des Betriebssystems verschieben können. Für geänderte Kopien ist eine Bestätigung erforderlich. Bei Nicht-US-Tastaturlayouts jede Taste einmal drücken, damit ihre Beschriftung gelernt wird; eine tote Taste kann kurzzeitig ein zusammengesetztes Zeichen lernen. Den Protokollordner finden Sie unter Einstellungen → Allgemein.",
   "help_slot_accessible": "Slot {key}, Ziel {name}",

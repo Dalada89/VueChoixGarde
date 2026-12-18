@@ -4,8 +4,8 @@ from types import SimpleNamespace
 
 import pytest
 from PIL import Image
-from PySide6.QtCore import QEvent, Qt
-from PySide6.QtGui import QImage, QKeyEvent
+from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
+from PySide6.QtGui import QImage, QKeyEvent, QWheelEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QDialog, QLineEdit, QMenu, QWidget
 from pytestqt.qtbot import QtBot
@@ -248,8 +248,9 @@ def test_zoom_reset_requires_unmodified_control_zero() -> None:
     assert not is_zoom_reset_event(shifted_reset)
 
 
-def test_high_resolution_image_replacement_preserves_zoom_fit_and_offset() -> None:
+def test_high_resolution_image_replacement_preserves_zoom_fit_and_offset(qtbot: QtBot) -> None:
     view = ImageView()
+    qtbot.addWidget(view)
     view.resize(320, 240)
     view.set_image(QImage(640, 480, QImage.Format.Format_RGB32))
     view.zoom_by(1.25)
@@ -263,6 +264,90 @@ def test_high_resolution_image_replacement_preserves_zoom_fit_and_offset() -> No
     assert view.zoom_state.scale == 1.25
     assert view.zoom_state.offset == (12.0, -8.0)
     assert view._fit_scale() == fit_scale
+
+
+def test_zoom_out_after_full_resolution_replacement_returns_to_fit(qtbot: QtBot) -> None:
+    view = ImageView()
+    qtbot.addWidget(view)
+    view.resize(320, 240)
+    view.set_image(QImage(640, 480, QImage.Format.Format_RGB32))
+    fit_rect = view.displayed_rect()
+
+    for _ in range(20):
+        if view.zoom_state.scale > 1.5:
+            break
+        view.zoom_by(1.25)
+    assert view.zoom_state.scale > 1.5
+
+    view.set_full_resolution_image(QImage(2560, 1920, QImage.Format.Format_RGB32))
+
+    for _ in range(20):
+        if view.zoom_state.scale <= 1.0:
+            break
+        view.zoom_by(0.8)
+
+    displayed_rect = view.displayed_rect()
+    assert view.zoom_state.scale == 1.0
+    assert displayed_rect.width() == pytest.approx(fit_rect.width(), abs=0.5)
+    assert displayed_rect.height() == pytest.approx(fit_rect.height(), abs=0.5)
+    assert displayed_rect.center().x() == pytest.approx(fit_rect.center().x(), abs=0.5)
+    assert displayed_rect.center().y() == pytest.approx(fit_rect.center().y(), abs=0.5)
+
+
+def test_zoom_wheel_out_after_full_resolution_replacement_returns_to_portrait_fit(
+    qtbot: QtBot,
+) -> None:
+    view = ImageView()
+    qtbot.addWidget(view)
+    view.resize(320, 240)
+    view.set_image(QImage(480, 640, QImage.Format.Format_RGB32))
+    fit_rect = view.displayed_rect()
+
+    for _ in range(20):
+        if view.zoom_state.scale > 1.5:
+            break
+        _send_zoom_wheel(view, 120)
+    assert view.zoom_state.scale > 1.5
+
+    view.set_full_resolution_image(QImage(1920, 2560, QImage.Format.Format_RGB32))
+
+    for _ in range(20):
+        if view.zoom_state.scale <= 1.0:
+            break
+        _send_zoom_wheel(view, -120)
+
+    displayed_rect = view.displayed_rect()
+    assert view.zoom_state.scale == 1.0
+    assert displayed_rect.width() == pytest.approx(fit_rect.width(), abs=0.5)
+    assert displayed_rect.height() == pytest.approx(fit_rect.height(), abs=0.5)
+    assert displayed_rect.center().x() == pytest.approx(fit_rect.center().x(), abs=0.5)
+    assert displayed_rect.center().y() == pytest.approx(fit_rect.center().y(), abs=0.5)
+
+
+def test_zoom_out_at_fit_does_not_zoom_below_one(qtbot: QtBot) -> None:
+    view = ImageView()
+    qtbot.addWidget(view)
+    view.resize(320, 240)
+    view.set_image(QImage(640, 480, QImage.Format.Format_RGB32))
+
+    view.zoom_by(0.8)
+
+    assert view.zoom_state.scale == 1.0
+
+
+def _send_zoom_wheel(view: ImageView, delta: int) -> None:
+    position = QPoint(view.width() // 2, view.height() // 2)
+    event = QWheelEvent(
+        QPointF(position),
+        QPointF(view.mapToGlobal(position)),
+        QPoint(),
+        QPoint(0, delta),
+        Qt.MouseButton.NoButton,
+        Qt.KeyboardModifier.NoModifier,
+        Qt.ScrollPhase.NoScrollPhase,
+        False,
+    )
+    QApplication.sendEvent(view, event)
 
 
 def _send_zoom_key(

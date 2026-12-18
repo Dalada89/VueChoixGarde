@@ -85,6 +85,8 @@
   "profile_action_failed": "The profile change failed. No image files were changed.",
   "profile_action_done": "Profile change completed.",
   "help": "Help",
+  "image_list_toggle_tooltip": "Show or hide image list (F2)",
+  "image_list_toggle_accessible": "Show or hide image list",
   "help_shortcuts": "→ / ←: next / previous image\nF1: help\nF5: refresh\nEsc: close this dialog\nCtrl+,: settings\nCtrl+O: open a source folder",
   "help_behavior": "A slot key adds or removes a copy; only slots in Move mode change source files. Ctrl+Z undoes moves only during the current folder session; changing folders clears the undo stack. The “trash” destination is an ordinary folder that you can empty yourself or move to your operating-system trash. Modified copies require confirmation. On non-US layouts, press each key once so its label is learned; a dead key may briefly learn a composed character. Open the log folder from Settings → General.",
   "help_slot_accessible": "Slot {key}, destination {name}",

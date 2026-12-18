@@ -90,13 +90,24 @@ class ImageView(QFrame):
             self.height() / max(1, self._fit_image_size[1]),
         )
 
+    def displayed_rect(self) -> QRectF:
+        if self._fit_image_size is None:
+            return QRectF()
+        fit_width, fit_height = self._fit_image_size
+        scale = self._fit_scale() * self._zoom_state.scale
+        width = fit_width * scale
+        height = fit_height * scale
+        center_x = self.width() / 2 + self._zoom_state.offset[0]
+        center_y = self.height() / 2 + self._zoom_state.offset[1]
+        return QRectF(center_x - width / 2, center_y - height / 2, width, height)
+
     def _clamp_offset(self) -> None:
-        if self._image is None:
+        if self._image is None or self._fit_image_size is None:
             self._zoom_state.offset = (0.0, 0.0)
             return
-        scale = self._fit_scale() * self._zoom_state.scale
-        overflow_x = abs(self._image.width() * scale - self.width()) / 2
-        overflow_y = abs(self._image.height() * scale - self.height()) / 2
+        target = self.displayed_rect()
+        overflow_x = abs(target.width() - self.width()) / 2
+        overflow_y = abs(target.height() - self.height()) / 2
         self._zoom_state.offset = (
             max(-overflow_x, min(overflow_x, self._zoom_state.offset[0])),
             max(-overflow_y, min(overflow_y, self._zoom_state.offset[1])),
@@ -106,18 +117,12 @@ class ImageView(QFrame):
         super().paintEvent(event)
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
-        if self._image is None:
+        if self._image is None or self._fit_image_size is None:
             if self._message:
                 painter.setPen(self.palette().color(self.foregroundRole()))
                 painter.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, self._message)
             return
-        scale = self._fit_scale() * self._zoom_state.scale
-        width = self._image.width() * scale
-        height = self._image.height() * scale
-        center_x = self.width() / 2 + self._zoom_state.offset[0]
-        center_y = self.height() / 2 + self._zoom_state.offset[1]
-        target = QRectF(center_x - width / 2, center_y - height / 2, width, height)
-        painter.drawImage(target, self._image)
+        painter.drawImage(self.displayed_rect(), self._image)
 
     def wheelEvent(self, event: QWheelEvent) -> None:  # noqa: N802
         if self._image is None or event.angleDelta().y() == 0:

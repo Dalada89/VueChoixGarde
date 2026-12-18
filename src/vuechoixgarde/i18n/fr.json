@@ -85,6 +85,8 @@
   "profile_action_failed": "Échec de la modification du profil. Aucun fichier image n’a changé.",
   "profile_action_done": "Modification du profil terminée.",
   "help": "Aide",
+  "image_list_toggle_tooltip": "Afficher ou masquer la liste des images (F2)",
+  "image_list_toggle_accessible": "Afficher ou masquer la liste des images",
   "help_shortcuts": "→ / ← : image suivante / précédente\nF1 : aide\nF5 : actualiser\nÉchap : fermer cette boîte de dialogue\nCtrl+, : paramètres\nCtrl+O : ouvrir un dossier source",
   "help_behavior": "Une touche d’emplacement ajoute ou supprime une copie ; seuls les emplacements en mode Déplacer modifient les fichiers source. Ctrl+Z annule les déplacements uniquement pendant la session du dossier actuel ; changer de dossier efface la pile d’annulation. La destination « trash » est un dossier ordinaire que vous pouvez vider vous-même ou déplacer dans la corbeille du système. Toute suppression de copie modifiée doit être confirmée. Avec une disposition non américaine, appuyez une fois sur chaque touche pour apprendre son étiquette ; une touche morte peut temporairement apprendre un caractère composé. Ouvrez le dossier des journaux depuis Paramètres → Général.",
   "help_slot_accessible": "Emplacement {key}, destination {name}",

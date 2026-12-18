@@ -31,7 +31,6 @@ from PySide6.QtWidgets import (
     QProgressBar,
     QPushButton,
     QSizePolicy,
-    QStyle,
     QVBoxLayout,
     QWidget,
 )
@@ -67,6 +66,7 @@ from vuechoixgarde.ports.imaging import DecodedImage
 from vuechoixgarde.ports.log import LogEvent, LogLevel
 from vuechoixgarde.ports.models import Settings
 from vuechoixgarde.ui.help_dialog import HelpDialog
+from vuechoixgarde.ui.icons import triangle_icon
 from vuechoixgarde.ui.image_list import ImageListPanel
 from vuechoixgarde.ui.image_view import ImageView
 from vuechoixgarde.ui.keyboard import (
@@ -82,6 +82,11 @@ from vuechoixgarde.ui.texts import set_language, text
 from vuechoixgarde.ui.workers import WorkerPools
 
 _Result = TypeVar("_Result")
+
+
+# The progress bar takes roughly 55 % of the row.
+_INFO_NAME_STRETCH = 2
+_INFO_PROGRESS_STRETCH = 5
 
 
 _STATE_PRESENTATION = {
@@ -222,14 +227,6 @@ class MainWindow(QMainWindow):
         self.open_button = QPushButton(text("open_folder"))
         self.open_button.clicked.connect(self._choose_folder)
         top.addWidget(self.open_button)
-        self.image_list_button = QPushButton()
-        self.image_list_button.setAccessibleName("F2")
-        self.image_list_button.setToolTip("F2")
-        self.image_list_button.setIcon(
-            self.style().standardIcon(QStyle.StandardPixmap.SP_FileDialogListView)
-        )
-        self.image_list_button.clicked.connect(self._toggle_image_list)
-        top.addWidget(self.image_list_button)
         self.sort_button = QPushButton(text("sort_ascending"))
         self.sort_button.clicked.connect(self._toggle_sort)
         top.addWidget(self.sort_button)
@@ -247,6 +244,9 @@ class MainWindow(QMainWindow):
         self.help_button = QPushButton(text("help"))
         self.help_button.clicked.connect(self._show_help)
         top.addWidget(self.help_button)
+        self.image_list_button = QPushButton()
+        self.image_list_button.clicked.connect(self._toggle_image_list)
+        top.addWidget(self.image_list_button)
         layout.addLayout(top)
 
         self.image_view = ImageView(text("empty"))
@@ -255,12 +255,18 @@ class MainWindow(QMainWindow):
         layout.addWidget(self.image_view, 1)
 
         info = QHBoxLayout()
+        info.setSpacing(16)
         self.filename_label = QLabel(text("filename"))
         self.filename_label.setMinimumWidth(120)
         self.filename_label.setSizePolicy(
             QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred
         )
-        info.addWidget(self.filename_label, 1)
+        info.addWidget(self.filename_label, _INFO_NAME_STRETCH)
+        separator = QFrame()
+        separator.setFrameShape(QFrame.Shape.VLine)
+        separator.setFrameShadow(QFrame.Shadow.Plain)
+        separator.setObjectName("infoSeparator")
+        info.addWidget(separator)
         self.star_label = QLabel("★")
         self.star_label.setAccessibleName(text("selected_accessible"))
         self.star_label.hide()
@@ -273,8 +279,8 @@ class MainWindow(QMainWindow):
         self.progress.setAccessibleName(text("progress_accessible"))
         self.progress.setRange(0, 100)
         self.progress.setValue(0)
-        self.progress.setMaximumWidth(180)
-        info.addWidget(self.progress)
+        self.progress.setMinimumWidth(240)
+        info.addWidget(self.progress, _INFO_PROGRESS_STRETCH)
         layout.addLayout(info)
 
         self.slot_panel = QFrame()
@@ -299,6 +305,8 @@ class MainWindow(QMainWindow):
         self.image_list_dock.setWidget(self.image_list)
         self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, self.image_list_dock)
         self.image_list_dock.hide()
+        self.image_list_dock.visibilityChanged.connect(self._sync_image_list_button)
+        self._sync_image_list_button(False)
         self.profile_label.setAccessibleName(text("current_profile"))
         self.open_button.setAccessibleName(text("open_folder"))
         self.sort_button.setAccessibleName(text("sort_ascending"))
@@ -358,6 +366,7 @@ class MainWindow(QMainWindow):
         self.reconcile_button.setText(text("reconcile"))
         self.settings_button.setText(text("settings"))
         self.help_button.setText(text("help"))
+        self._sync_image_list_button(self.image_list_dock.isVisible())
         self.busy_label.setText(text("busy"))
         self.profile_label.setAccessibleName(text("current_profile"))
         self.open_button.setAccessibleName(text("open_folder"))
@@ -389,6 +398,19 @@ class MainWindow(QMainWindow):
         folder = QFileDialog.getExistingDirectory(self, text("open_dialog_title"))
         if folder:
             self._open_folder(Path(folder))
+
+    def _sync_image_list_button(self, expanded: bool) -> None:
+        self.image_list_button.setIcon(
+            triangle_icon(
+                points_left=not expanded,
+                color=self.image_list_button.palette().color(
+                    self.image_list_button.foregroundRole()
+                ),
+            )
+        )
+        self.image_list_button.setProperty("panelExpanded", expanded)
+        self.image_list_button.setToolTip(text("image_list_toggle_tooltip"))
+        self.image_list_button.setAccessibleName(text("image_list_toggle_accessible"))
 
     def _toggle_image_list(self) -> None:
         self.image_list_dock.setVisible(not self.image_list_dock.isVisible())
