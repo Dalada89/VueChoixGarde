@@ -1,8 +1,10 @@
 """Qt-free session orchestration and settings/profile use cases."""
 
+import contextlib
 import hashlib
 import json
 from dataclasses import dataclass, replace
+from enum import StrEnum
 from pathlib import Path
 from uuid import uuid4
 
@@ -19,6 +21,7 @@ from vuechoixgarde.app.results import (
     ReconcileItem,
     SessionSnapshot,
     SlotState,
+    SlotViewError,
     UseCaseStatus,
 )
 from vuechoixgarde.app.session import FolderSession
@@ -26,8 +29,14 @@ from vuechoixgarde.app.toggle import TogglePlan, ToggleResult, execute_toggle, p
 from vuechoixgarde.core.comparison import comparison_key
 from vuechoixgarde.core.destination import destination_folder_key
 from vuechoixgarde.core.folder_names import validate_folder_name
-from vuechoixgarde.core.navigation import NavigationDirection, change_sort_direction
+from vuechoixgarde.core.navigation import (
+    NavigationDirection,
+    change_sort_direction,
+    create_navigation,
+    refresh_navigation,
+)
 from vuechoixgarde.core.sidecars import sidecars_for_image
+from vuechoixgarde.core.slot_view import plan_move_back
 from vuechoixgarde.core.slots import DEFAULT_SLOTS, Slot, SlotMode, validate_slot_profile
 from vuechoixgarde.core.toggle import FileClass, ToggleAction
 from vuechoixgarde.ports.clock import Clock
@@ -39,6 +48,7 @@ from vuechoixgarde.ports.models import (
     CopyRecord,
     DestinationStatus,
     EntryKind,
+    FileFingerprint,
     FolderRenameRecord,
     FolderRenameState,
     ProfileRecord,
@@ -71,6 +81,7 @@ class SessionView:
     generation: int = 0
     warning: str | None = None
     renamed: tuple[tuple[str, str], ...] = ()
+    slot_view_error: SlotViewError | None = None
 
 
 @dataclass(frozen=True)
@@ -85,13 +96,23 @@ class SlotStatusResult:
     image_slot_info: tuple[tuple[tuple[str, str], ...], ...] = ()
 
 
+class _UndoKind(StrEnum):
+    MOVE = "move"
+    COPY_REMOVED = "copy_removed"
+    MOVE_RETURNED = "move_returned"
+
+
 @dataclass(frozen=True)
-class _MoveUndoEntry:
+class _UndoEntry:
     source_root: Path
     destination_folder: Path
     image_name: str
     move_names: tuple[str, ...]
     copy_names: tuple[str, ...]
+    kind: _UndoKind = _UndoKind.MOVE
+    fingerprints: tuple[FileFingerprint, ...] = ()
+    slot_index: int | None = None
+    source_names: tuple[str, ...] = ()
 
 
 class SessionService:
@@ -123,7 +144,7 @@ class SessionService:
         self.session: FolderSession | None = None
         self._view_generation = 0
         self.warning: str | None = None
-        self._move_undo_stack: list[_MoveUndoEntry] = []
+        self._undo_stack: list[_UndoEntry] = []
 
     def open_folder(self, path: Path) -> SessionView:
         """Open and lock a folder, replacing the prior session only after success."""
@@ -141,7 +162,7 @@ class SessionService:
             logger=self.logger,
         )
         previous = self.session
-        self._move_undo_stack.clear()
+        self._undo_stack.clear()
         self.session = replacement
         if previous is not None:
             previous.close()
@@ -177,11 +198,135 @@ class SessionService:
         self._require_session().navigate_to(index)
         return self._view()
 
+    def enter_slot_view(self, slot_index: int) -> SessionView:
+        """Display the supported images assigned to one destination slot."""
+        session = self._require_session()
+        if not 0 <= slot_index < len(session.profile.slots):
+            raise IndexError(slot_index)
+        slot = session.profile.slots[slot_index]
+        destination_name = slot.destination_name
+        if destination_name is None:
+            return self._view(slot_view_error=SlotViewError.NO_FOLDER)
+
+        if not session.gate.try_acquire():
+            return self._view(slot_view_error=SlotViewError.BUSY)
+        try:
+            destination_folder = session.source_path / destination_name
+            try:
+                destination_images = self.filesystem.list_destination_images(
+                    session.source_path, destination_folder
+                )
+            except FileSystemError as error:
+                if error.reason is FileSystemErrorReason.DESTINATION_FILE:
+                    return self._view(slot_view_error=SlotViewError.FOLDER_MISSING)
+                raise
+
+            if slot.mode is SlotMode.MOVE:
+                names = destination_images
+            else:
+                destination_key = comparison_key(str(destination_folder))
+                verified_keys = {
+                    comparison_key(item.record.destination_name)
+                    for item in session.reconciled
+                    if item.file_class is FileClass.VERIFIED
+                    and comparison_key(item.record.destination_folder) == destination_key
+                }
+                names = tuple(
+                    name for name in destination_images if comparison_key(name) in verified_keys
+                )
+            if not names:
+                return self._view(slot_view_error=SlotViewError.EMPTY)
+
+            session.view_slot = slot_index
+            session.view_navigation = create_navigation(
+                names,
+                current=session.navigation.current,
+                descending=session.navigation.descending,
+            )
+            session.boundary_reached = False
+        finally:
+            session.gate.release()
+        return self._view()
+
+    def leave_slot_view(self) -> SessionView:
+        """Return to the unchanged source-folder navigation."""
+        session = self._require_session()
+        if not session.gate.try_acquire():
+            return self._view(slot_view_error=SlotViewError.BUSY)
+        try:
+            session.view_slot = None
+            session.view_navigation = None
+            session.boundary_reached = False
+        finally:
+            session.gate.release()
+        return self._view()
+
+    def remove_from_move_slot(self, image_name: str) -> SessionView:
+        """Return the current image and its unshared sidecars to the source folder."""
+        session = self._require_session()
+        slot_index = session.view_slot
+        if slot_index is None or session.profile.slots[slot_index].mode is not SlotMode.MOVE:
+            raise RuntimeError("a Move slot view is not active")
+        if session.active_navigation.current != image_name:
+            raise ValueError("image is not current in the active Move slot")
+        slot = session.profile.slots[slot_index]
+        if slot.destination_name is None:
+            raise RuntimeError("active Move slot has no destination folder")
+        if not session.gate.try_acquire():
+            raise RuntimeError("another file operation is in progress")
+        try:
+            destination = session.source_path / slot.destination_name
+            destination_names = self.filesystem.list_destination_names(
+                session.source_path, destination
+            )
+            source_scan = self.scanner.scan_source_folder(session.source_path)
+            source_names = (*source_scan.images, *source_scan.sidecar_candidates)
+            plan = plan_move_back(image_name, destination_names, source_names)
+            names = (*plan.move_names, *plan.copy_names)
+            fingerprints = tuple(
+                self.filesystem.fingerprint_file(session.source_path, destination / name)
+                for name in names
+            )
+            self.filesystem.undo_move_file_group(
+                session.source_path,
+                destination,
+                plan.move_names,
+                plan.copy_names,
+                fingerprints,
+            )
+            self._undo_stack.append(
+                _UndoEntry(
+                    session.source_path,
+                    destination,
+                    image_name,
+                    plan.move_names,
+                    plan.copy_names,
+                    _UndoKind.MOVE_RETURNED,
+                    fingerprints,
+                )
+            )
+            with contextlib.suppress(Exception):
+                self.logger.log(
+                    LogLevel.INFO,
+                    LogEvent.COPY,
+                    "Move slot contents returned to source",
+                    operation_kind="MOVE_RETURNED",
+                    count=len(names),
+                )
+            session.refresh()
+            if self.register_available and not session.recovery_pending:
+                session.reconcile(automatic=True, acquire_gate=False)
+            self._refresh_active_move_view(session)
+        finally:
+            session.gate.release()
+        return self._view()
+
     def refresh(self) -> SessionView:
         session = self._require_session()
         session.refresh()
         if self.register_available and not session.recovery_pending:
             session.reconcile(automatic=True)
+        self._refresh_active_slot_view(session)
         return self._view()
 
     def set_sort_direction(self, descending: bool) -> SessionView:
@@ -217,6 +362,15 @@ class SessionService:
         self, plan: TogglePlan, *, confirmed_modified: bool
     ) -> tuple[ToggleResult, SessionView]:
         session = self._require_session()
+        if session.view_slot is not None and plan.slot_index != session.view_slot:
+            return (
+                ToggleResult(
+                    status=UseCaseStatus.CONFLICT,
+                    action=plan.action,
+                    error_reason="slot_view_other_slot",
+                ),
+                self._view(),
+            )
         result = execute_toggle(
             plan,
             session.profile,
@@ -237,40 +391,167 @@ class SessionService:
                 self._remember_move_for_undo(session, plan, result)
                 return result, self.refresh()
             self._mark_new_copies_verified(session, plan, result)
+        elif (
+            result.status is UseCaseStatus.OK
+            and result.action is ToggleAction.TOGGLE_OFF
+            and 0 <= plan.slot_index < len(session.profile.slots)
+            and session.profile.slots[plan.slot_index].mode is SlotMode.COPY
+        ):
+            if not confirmed_modified:
+                self._remember_copy_removal_for_undo(session, plan, result)
+            if self.register_available and not session.recovery_pending:
+                session.reconcile(automatic=True)
+            if session.view_slot == plan.slot_index:
+                self._refresh_active_copy_view(session)
+            return result, self._view()
         return result, self._view()
 
     def undo_last_move(self) -> SessionView:
-        """Undo the newest MOVE in this folder session and focus the restored image."""
+        """Undo the newest reversible operation in this folder session."""
         session = self._require_session()
-        if not self._move_undo_stack:
+        if not self._undo_stack:
             return self._view()
-        entry = self._move_undo_stack[-1]
+        entry = self._undo_stack[-1]
         if entry.source_root != session.source_path:
-            self._move_undo_stack.clear()
+            self._undo_stack.clear()
             return self._view()
+        if entry.kind is _UndoKind.COPY_REMOVED:
+            return self._undo_copy_removal(session, entry)
         if not session.gate.try_acquire():
             raise RuntimeError("another file operation is in progress")
         try:
             names = (*entry.move_names, *entry.copy_names)
-            fingerprints = tuple(
-                self.filesystem.fingerprint_file(entry.source_root, entry.destination_folder / name)
-                for name in names
-            )
-            self.filesystem.undo_move_file_group(
-                entry.source_root,
-                entry.destination_folder,
-                entry.move_names,
-                entry.copy_names,
-                fingerprints,
-            )
-            self._move_undo_stack.pop()
+            if entry.kind is _UndoKind.MOVE_RETURNED:
+                if len(entry.fingerprints) != len(names):
+                    raise FileSystemError(FileSystemErrorReason.INVALID_NAME)
+                for name, expected in zip(names, entry.fingerprints, strict=True):
+                    current = self.filesystem.fingerprint_file(
+                        entry.source_root, entry.source_root / name
+                    )
+                    if (current.size, current.sha256) != (expected.size, expected.sha256):
+                        raise FileSystemError(
+                            FileSystemErrorReason.FILE_CHANGED,
+                            path=entry.source_root / name,
+                        )
+                self.filesystem.move_file_group(
+                    entry.source_root,
+                    entry.destination_folder,
+                    entry.move_names,
+                    entry.copy_names,
+                )
+            else:
+                fingerprints = tuple(
+                    self.filesystem.fingerprint_file(
+                        entry.source_root, entry.destination_folder / name
+                    )
+                    for name in names
+                )
+                self.filesystem.undo_move_file_group(
+                    entry.source_root,
+                    entry.destination_folder,
+                    entry.move_names,
+                    entry.copy_names,
+                    fingerprints,
+                )
+            self._undo_stack.pop()
             session.refresh()
             if self.register_available and not session.recovery_pending:
                 session.reconcile(automatic=True, acquire_gate=False)
-            session.navigate_to(session.navigation.images.index(entry.image_name))
+            self._refresh_active_slot_view(session)
+            if entry.image_name in session.active_navigation.images:
+                session.navigate_to(session.active_navigation.images.index(entry.image_name))
         finally:
             session.gate.release()
         return self._view()
+
+    def _undo_copy_removal(self, session: FolderSession, entry: _UndoEntry) -> SessionView:
+        if len(entry.source_names) != len(entry.fingerprints):
+            raise FileSystemError(FileSystemErrorReason.INVALID_NAME)
+        for name, expected in zip(entry.source_names, entry.fingerprints, strict=True):
+            current = self.filesystem.fingerprint_file(entry.source_root, entry.source_root / name)
+            if (current.size, current.sha256) != (expected.size, expected.sha256):
+                raise FileSystemError(
+                    FileSystemErrorReason.FILE_CHANGED,
+                    path=entry.source_root / name,
+                )
+        slot_index = entry.slot_index
+        if slot_index is None or not 0 <= slot_index < len(session.profile.slots):
+            raise FileSystemError(FileSystemErrorReason.NAME_CONFLICT)
+        slot = session.profile.slots[slot_index]
+        if (
+            slot.mode is not SlotMode.COPY
+            or slot.destination_name is None
+            or session.source_path / slot.destination_name != entry.destination_folder
+        ):
+            raise FileSystemError(FileSystemErrorReason.NAME_CONFLICT)
+        plan = self.plan_slot(entry.image_name, slot_index)
+        if plan.status is not UseCaseStatus.OK or plan.action is not ToggleAction.TOGGLE_ON:
+            raise FileSystemError(
+                FileSystemErrorReason.NAME_CONFLICT,
+                path=entry.destination_folder / entry.image_name,
+            )
+        result, _view = self.execute_plan(plan, confirmed_modified=False)
+        if result.status is UseCaseStatus.BUSY:
+            raise RuntimeError("another file operation is in progress")
+        if result.status is not UseCaseStatus.OK or result.action is not ToggleAction.TOGGLE_ON:
+            reason = (
+                FileSystemErrorReason.NAME_CONFLICT
+                if result.status is UseCaseStatus.CONFLICT
+                else FileSystemErrorReason.FILE_CHANGED
+            )
+            raise FileSystemError(reason, path=entry.destination_folder / entry.image_name)
+        self._undo_stack.pop()
+        session.refresh()
+        if self.register_available and not session.recovery_pending:
+            session.reconcile(automatic=True)
+        self._refresh_active_slot_view(session)
+        if entry.image_name in session.active_navigation.images:
+            session.navigate_to(session.active_navigation.images.index(entry.image_name))
+        return self._view()
+
+    def _remember_copy_removal_for_undo(
+        self, session: FolderSession, plan: TogglePlan, result: ToggleResult
+    ) -> None:
+        if plan.destination_name is None or not result.changed_files:
+            return
+        changed_keys = {comparison_key(name) for name in result.changed_files}
+        targets = {comparison_key(target.source_name): target for target in plan.targets}
+        source_names = tuple(
+            target.source_name
+            for target in plan.targets
+            if comparison_key(target.source_name) in changed_keys
+        )
+        if len(source_names) != len(changed_keys):
+            return
+        fingerprints: list[FileFingerprint] = []
+        for name in source_names:
+            target = targets[comparison_key(name)]
+            record = target.classification.record
+            if target.classification.file_class is not FileClass.VERIFIED or record is None:
+                return
+            try:
+                fingerprint = self.filesystem.fingerprint_file(
+                    session.source_path, session.source_path / name
+                )
+            except Exception:
+                return
+            if (fingerprint.size, fingerprint.sha256) != (record.size, record.sha256):
+                return
+            fingerprints.append(fingerprint)
+        destination_folder = plan.destination_folder or session.source_path / plan.destination_name
+        self._undo_stack.append(
+            _UndoEntry(
+                session.source_path,
+                destination_folder,
+                plan.image_name,
+                (),
+                (),
+                _UndoKind.COPY_REMOVED,
+                tuple(fingerprints),
+                plan.slot_index,
+                source_names,
+            )
+        )
 
     def _remember_move_for_undo(
         self, session: FolderSession, plan: TogglePlan, result: ToggleResult
@@ -291,8 +572,8 @@ class SessionService:
             for name in result.changed_files
             if comparison_key(name) not in shared_sidecar_names
         )
-        self._move_undo_stack.append(
-            _MoveUndoEntry(
+        self._undo_stack.append(
+            _UndoEntry(
                 session.source_path,
                 plan.destination_folder or session.source_path / plan.destination_name,
                 plan.image_name,
@@ -300,6 +581,64 @@ class SessionService:
                 copy_names,
             )
         )
+
+    def _refresh_active_move_view(self, session: FolderSession) -> None:
+        """Refresh the active Move slot after a return or its undo."""
+        slot_index = session.view_slot
+        if slot_index is None:
+            return
+        slot = session.profile.slots[slot_index]
+        if slot.mode is not SlotMode.MOVE:
+            return
+        names: tuple[str, ...] = ()
+        if slot.destination_name is not None:
+            names = self.filesystem.list_destination_images(
+                session.source_path, session.source_path / slot.destination_name
+            )
+        session.active_navigation = refresh_navigation(session.active_navigation, names)
+        session.boundary_reached = False
+
+    def _refresh_active_slot_view(self, session: FolderSession) -> None:
+        slot_index = session.view_slot
+        if slot_index is None:
+            return
+        if session.profile.slots[slot_index].mode is SlotMode.MOVE:
+            self._refresh_active_move_view(session)
+        else:
+            self._refresh_active_copy_view(session)
+
+    def _refresh_active_copy_view(self, session: FolderSession) -> None:
+        """Refresh the current Copy slot after a successful removal."""
+        slot_index = session.view_slot
+        if slot_index is None:
+            return
+        slot = session.profile.slots[slot_index]
+        destination_name = slot.destination_name
+        names: tuple[str, ...] = ()
+        if destination_name is not None:
+            destination_folder = session.source_path / destination_name
+            try:
+                destination_images = self.filesystem.list_destination_images(
+                    session.source_path, destination_folder
+                )
+            except FileSystemError as error:
+                if error.reason is not FileSystemErrorReason.DESTINATION_FILE:
+                    raise
+                destination_images = ()
+            destination_key = comparison_key(str(destination_folder))
+            verified_keys = {
+                comparison_key(item.record.destination_name)
+                for item in session.reconciled
+                if item.file_class is FileClass.VERIFIED
+                and comparison_key(item.record.destination_folder) == destination_key
+            }
+            names = tuple(
+                name for name in destination_images if comparison_key(name) in verified_keys
+            )
+        if session.view_navigation is None:
+            raise RuntimeError("active Copy slot has no navigation state")
+        session.view_navigation = refresh_navigation(session.view_navigation, names)
+        session.boundary_reached = False
 
     def _mark_new_copies_verified(
         self, session: FolderSession, plan: TogglePlan, result: ToggleResult
@@ -357,7 +696,7 @@ class SessionService:
     def slot_status(self, image_name: str | None, generation: int) -> SlotStatusResult:
         """Compute potentially expensive slot status and selection count on the file worker."""
         session = self._require_session()
-        if generation != self._view_generation or session.navigation.current != image_name:
+        if generation != self._view_generation or session.active_navigation.current != image_name:
             return SlotStatusResult(image_name, generation, (), 0)
         warning: str | None = None
         try:
@@ -368,8 +707,13 @@ class SessionService:
             states = tuple(SlotState.FAULTY for _ in session.profile.slots)
             warning = "slot_status_failed"
             self._log_warning("slot state lookup failed")
-        selected = 0
-        image_slot_info = tuple(() for _ in session.navigation.images)
+        if session.view_slot is not None:
+            active_states = list(states)
+            active_states[session.view_slot] = SlotState.SELECTED
+            states = tuple(active_states)
+        active_images = session.active_navigation.images
+        selected = len(active_images) if session.view_slot is not None else 0
+        image_slot_info = tuple(() for _ in active_images)
         if self.register_available:
             try:
                 records = self.state_store.copy_records(session.profile.id)
@@ -379,7 +723,8 @@ class SessionService:
                     for record in records
                     if record.source_name in session.scan.images
                 }
-                selected = len(selected_names)
+                if session.view_slot is None:
+                    selected = len(selected_names)
                 configured = {
                     comparison_key(slot.destination_name)
                     for slot in session.profile.slots
@@ -403,7 +748,7 @@ class SessionService:
     ) -> tuple[tuple[tuple[str, str], ...], ...]:
         """Map one profile-wide copy-register read to verified slots for sorted images."""
         session = self._require_session()
-        image_names = session.navigation.images
+        image_names = session.active_navigation.images
         if not self.register_available:
             return tuple(() for _ in image_names)
         if records is None:
@@ -1122,7 +1467,7 @@ class SessionService:
         return self.profile_catalog()
 
     def close(self) -> None:
-        self._move_undo_stack.clear()
+        self._undo_stack.clear()
         session, self.session = self.session, None
         if session is not None:
             session.close()
@@ -1136,14 +1481,22 @@ class SessionService:
             raise RuntimeError("no source folder is open")
         return self.session
 
-    def _view(self) -> SessionView:
+    def _view(self, *, slot_view_error: SlotViewError | None = None) -> SessionView:
         session = self._require_session()
         self._view_generation += 1
         snapshot = session.snapshot()
         count = len(session.profile.slots)
         states = tuple(SlotState.CHECKING for _ in range(count))
         warning, self.warning = self.warning, None
-        return SessionView(snapshot, states, 0, self.settings, self._view_generation, warning)
+        return SessionView(
+            snapshot,
+            states,
+            0,
+            self.settings,
+            self._view_generation,
+            warning,
+            slot_view_error=slot_view_error,
+        )
 
     def _log_warning(self, message: str) -> None:
         try:

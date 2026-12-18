@@ -376,6 +376,47 @@ def list_destination_names(source_root: Path, destination_folder: Path) -> tuple
     return _destination_names(destination)
 
 
+def list_destination_images(source_root: Path, destination_folder: Path) -> tuple[str, ...]:
+    """List supported visible images from a safe destination folder."""
+    root = _source_root(source_root)
+    candidate = extended_path(destination_folder)
+    if not is_inside(candidate, root):
+        raise _raise_fs_error(FileSystemErrorReason.PATH_OUTSIDE_ROOT, destination_folder)
+    try:
+        candidate.lstat()
+    except FileNotFoundError as error:
+        raise _raise_fs_error(FileSystemErrorReason.DESTINATION_FILE, destination_folder) from error
+    except OSError as error:
+        raise _raise_fs_error(
+            FileSystemErrorReason.IO_ERROR, destination_folder, str(error)
+        ) from error
+
+    destination = _contained_destination(root, destination_folder)
+    images: list[str] = []
+    for name in _destination_names(destination):
+        if is_reserved_temp_name(name):
+            continue
+        entry_path = extended_path(destination / name)
+        try:
+            item_stat = entry_path.lstat()
+            if _entry_hidden(name, item_stat):
+                continue
+            linked = _is_link_or_junction(entry_path)
+            if linked:
+                if not entry_path.is_file():
+                    continue
+                resolved_target = entry_path.resolve(strict=True)
+                if not is_inside(resolved_target, root):
+                    continue
+            elif not stat.S_ISREG(item_stat.st_mode):
+                continue
+            if is_supported_image(name):
+                images.append(name)
+        except (OSError, RuntimeError):
+            continue
+    return tuple(images)
+
+
 def _verified_destination_child(source_root: Path, exact_name: str) -> tuple[Path, Path]:
     """Resolve one exact, real direct-child destination folder without following links."""
     if not _is_simple_name(exact_name):
@@ -781,6 +822,7 @@ class LocalFileSystem:
     resolve_destination_folder = staticmethod(resolve_destination_folder)
     create_destination_folder = staticmethod(create_destination_folder)
     list_destination_names = staticmethod(list_destination_names)
+    list_destination_images = staticmethod(list_destination_images)
     rename_destination_folder = staticmethod(rename_destination_folder)
     list_destination_entries = staticmethod(list_destination_entries)
     remove_empty_destination_folder = staticmethod(remove_empty_destination_folder)

@@ -60,6 +60,8 @@ class FolderSession:
         self.scan = scan
         self.profile = profile
         self.navigation = navigation
+        self.view_slot: int | None = None
+        self.view_navigation: ImageNavigation | None = None
         self.lock = lock
         self.filesystem = filesystem
         self.scanner = scanner
@@ -173,22 +175,39 @@ class FolderSession:
             )
             raise
 
+    @property
+    def active_navigation(self) -> ImageNavigation:
+        """Return the navigation state for the currently visible image list."""
+        if self.view_slot is None:
+            return self.navigation
+        if self.view_navigation is None:
+            raise RuntimeError("slot view navigation is not set")
+        return self.view_navigation
+
+    @active_navigation.setter
+    def active_navigation(self, navigation: ImageNavigation) -> None:
+        if self.view_slot is None:
+            self.navigation = navigation
+        else:
+            self.view_navigation = navigation
+
     def navigate(self, direction: NavigationDirection) -> SessionSnapshot:
         """Move without wrapping and report whether the current list boundary was hit."""
-        before = self.navigation.current
-        updated = navigate(self.navigation, direction)
+        before = self.active_navigation.current
+        updated = navigate(self.active_navigation, direction)
         self.boundary_reached = before == updated.current and before is not None
-        self.navigation = updated
+        self.active_navigation = updated
         return self.snapshot()
 
     def navigate_to(self, index: int) -> SessionSnapshot:
         """Select an image by its zero-based position in the current sorted list."""
-        if not 0 <= index < len(self.navigation.images):
+        navigation = self.active_navigation
+        if not 0 <= index < len(navigation.images):
             raise IndexError(index)
-        self.navigation = ImageNavigation(
-            self.navigation.images,
-            self.navigation.images[index],
-            self.navigation.descending,
+        self.active_navigation = ImageNavigation(
+            navigation.images,
+            navigation.images[index],
+            navigation.descending,
         )
         self.boundary_reached = False
         return self.snapshot()
@@ -196,6 +215,11 @@ class FolderSession:
     def set_sort_direction(self, *, descending: bool) -> SessionSnapshot:
         """Persist sort preference and reorder while preserving the current image."""
         updated_navigation = change_sort_direction(self.navigation, descending=descending)
+        updated_view_navigation = (
+            change_sort_direction(self.view_navigation, descending=descending)
+            if self.view_navigation is not None
+            else None
+        )
         updated_settings = Settings(
             self.settings.schema_version,
             self.settings.language,
@@ -208,6 +232,7 @@ class FolderSession:
         )
         self.settings_store.save(updated_settings)
         self.navigation = updated_navigation
+        self.view_navigation = updated_view_navigation
         self.settings = updated_settings
         self.boundary_reached = False
         return self.snapshot()
@@ -216,6 +241,9 @@ class FolderSession:
         """Rescan visible source files and preserve the current or nearest following image."""
         self.scan = self.scanner.scan_source_folder(self.source_path)
         self.navigation = refresh_navigation(self.navigation, self.scan.images)
+        if self.view_slot is not None:
+            navigation = self.active_navigation
+            self.active_navigation = refresh_navigation(navigation, navigation.images)
         self.boundary_reached = False
         return self.snapshot()
 
@@ -338,24 +366,30 @@ class FolderSession:
 
     def snapshot(self) -> SessionSnapshot:
         """Return a complete immutable read model for the current session."""
-        images = self.navigation.images
-        index = (
-            images.index(self.navigation.current) + 1 if self.navigation.current in images else 0
-        )
+        navigation = self.active_navigation
+        images = navigation.images
+        index = images.index(navigation.current) + 1 if navigation.current in images else 0
+        image_root = self.source_path
+        if self.view_slot is not None:
+            destination_name = self.profile.slots[self.view_slot].destination_name
+            image_root = self.source_path / destination_name if destination_name else Path()
         return SessionSnapshot(
             source_path=str(self.source_path),
             folder_identity=self.folder_identity,
             profile=self.profile,
             scan=self.scan,
-            current_name=self.navigation.current,
+            current_name=navigation.current,
             image_index=index,
             image_count=len(images),
-            descending=self.navigation.descending,
+            descending=navigation.descending,
             boundary_reached=self.boundary_reached,
             checking=self.checking,
             register_available=self.register_available,
             reconciled=self.reconciled,
             recovery_pending=self.recovery_pending,
+            view_slot=self.view_slot,
+            active_images=images,
+            image_root=str(image_root),
         )
 
     def close(self) -> None:

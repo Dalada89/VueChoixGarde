@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 from enum import StrEnum
+from pathlib import Path
 
 from vuechoixgarde.core.toggle import FileClass
 from vuechoixgarde.ports.models import CopyRecord, ProfileRecord, Settings, SourceScan
@@ -114,6 +115,15 @@ class UseCaseStatus(StrEnum):
     ERROR = "error"
 
 
+class SlotViewError(StrEnum):
+    """Stable reasons for a slot-view request that could not be completed."""
+
+    NO_FOLDER = "no_folder"
+    FOLDER_MISSING = "folder_missing"
+    EMPTY = "empty"
+    BUSY = "busy"
+
+
 @dataclass(frozen=True)
 class FileClassification:
     """Classification of one destination filename against the copy register."""
@@ -184,3 +194,13 @@ class SessionSnapshot:
     register_available: bool
     reconciled: tuple[ReconcileItem, ...]
     recovery_pending: bool = False
+    view_slot: int | None = None
+    active_images: tuple[str, ...] = ()
+    image_root: str = ""
+
+    @property
+    def current_path(self) -> Path | None:
+        """Return the path of the current image, if the read model has one."""
+        if self.current_name is None or not self.image_root:
+            return None
+        return Path(self.image_root) / self.current_name

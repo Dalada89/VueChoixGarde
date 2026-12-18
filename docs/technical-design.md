@@ -192,6 +192,10 @@ On crash recovery, journaled MOVE files are returned only when their expected pa
 
 The application keeps successful moves in an in-memory LIFO stack for the current source-folder session. `Ctrl+Z` restores the newest group, puts the image back at its sorted position and makes it current. It has no redo and is not persisted across restarts; the stack is cleared on folder change and application close. Undo stops without changing files if the original name is occupied or a moved file is missing from its remembered destination; the entry remains available to retry. If a moved file was changed after the move, undo restores its current contents. Shared-sidecar copies are handled separately from the files moved back. Undo shows localized success/error feedback and plays no sound.
 
+#### Slot view (FR-150–FR-158)
+
+The slot view is session-local and leaves the main navigation intact. Copy views contain only verified managed images; Move views list supported direct-child images through `FileSystemPort.list_destination_images`. `plan_move_back` classifies a returned Move image and its sidecars: shared sidecars stay with destination images, identical same-name sidecars already in the source are removed from the destination, and other sidecars return with the image. Copy removal follows the regular toggle-off path; Move removal returns the image group to the source without overwriting, and conflicts abort the operation. The shared session undo stack handles `MOVE`, `COPY_REMOVED` and `MOVE_RETURNED`; Copy undo is recorded only when the source data still matches the verified copy. Refresh rebuilds the active slot list, while a folder change clears the view and session-only undo state.
+
 ### 5.5 Destination-folder rename and deletion (FR-100–FR-104)
 
 **Rename.** The profile slot editor retains each saved destination name as its origin value. A rename is emitted only for an existing profile row whose non-empty name changed; new/removed rows, emptying a name, template edits and profile reassignment do not rename folders. The UI copies all settings and rename intent into an immutable submission before dispatching the file worker (Section 4.3).

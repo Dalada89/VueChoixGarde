@@ -47,6 +47,12 @@ class FileSystemPort(Protocol):
         """List exact names directly in a contained destination folder (FR-047)."""
         ...
 
+    def list_destination_images(
+        self, source_root: Path, destination_folder: Path
+    ) -> tuple[str, ...]:
+        """List supported visible image names directly inside a safe destination folder."""
+        ...
+
     def rename_destination_folder(
         self,
         source_root: Path,

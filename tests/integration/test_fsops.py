@@ -1,4 +1,5 @@
 import errno
+import hashlib
 import os
 import subprocess
 import sys
@@ -307,6 +308,48 @@ def test_scanner_filters_hidden_unsupported_reserved_and_folders(
     assert not {".hidden.jpg", "external.jpg", "broken.jpg", "folder-link.jpg"}.intersection(
         result.images
     )
+
+
+def test_list_destination_images_filters_entries_and_preserves_source(
+    source_guard, tmp_path: Path
+) -> None:
+    root = source_guard.root
+    source_file = root / "source.jpg"
+    source_file.write_bytes(b"source bytes")
+    source_digest = hashlib.sha256(source_file.read_bytes()).digest()
+    destination = root / "Best"
+    destination.mkdir()
+    (destination / "camera.JPG").write_bytes(b"image")
+    (destination / "image.heif").write_bytes(b"image")
+    (destination / "readme.txt").write_text("text", encoding="utf-8")
+    (destination / ".hidden.jpg").write_bytes(b"hidden")
+    (destination / temp_file_name(uuid4().hex, 0)).write_bytes(b"temp")
+    nested = destination / "nested"
+    nested.mkdir()
+    (nested / "nested.jpg").write_bytes(b"nested")
+    outside = tmp_path / "external.jpg"
+    outside.write_bytes(b"outside")
+    try:
+        (destination / "external.jpg").symlink_to(outside)
+    except OSError as error:
+        source_guard.seal(allowed_destinations={"Best"})
+        pytest.skip(f"symlink creation is unavailable: {error}")
+    source_guard.seal(allowed_destinations={"Best"})
+
+    images = LocalFileSystem.list_destination_images(root, destination)
+
+    assert set(images) == {"camera.JPG", "image.heif"}
+    assert hashlib.sha256(source_file.read_bytes()).digest() == source_digest
+
+
+def test_list_destination_images_reports_missing_folder(source_guard) -> None:
+    root = source_guard.root
+    source_guard.seal()
+
+    with pytest.raises(FileSystemError) as caught:
+        LocalFileSystem.list_destination_images(root, root / "Missing")
+
+    assert caught.value.reason is FileSystemErrorReason.DESTINATION_FILE
 
 
 def test_resolve_destination_folder_reports_all_outcomes(source_guard, tmp_path: Path) -> None:
