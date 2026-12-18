@@ -63,7 +63,7 @@ Der Anwendungskern (Ports, Dateisystem, Session, Service) kann eine Ordneransich
   Files: `src/vuechoixgarde/app/service.py`, `tests/integration/test_slot_view_service.py`
   Change: `undo_last_move` (ggf. in `undo_last` umbenennen, nur wenn alle Aufrufer mitgezogen werden) verarbeitet alle drei Eintragsarten und berechnet danach die Ordnerliste neu; die Ansicht bleibt aktiv, das wiederhergestellte Bild wird aktuell, wenn es in der Liste ist. Tests: Copy-Bild entfernen → Undo → Kopie byte-identisch wieder da; verändertes Bild entfernen → kein Undo-Eintrag; Move-Bild zurückverschieben → Undo → wieder im Zielordner samt Sidecar; Reihenfolge Move→Return→Undo→Undo; Undo aus der Hauptansicht heraus; Konflikt beim Undo (Name im Ziel belegt) ändert nichts. `refresh` (F5) berechnet auch die Ordnerliste neu. Das Öffnen eines anderen Quellordners (`open_source`-Methode; per `searchFiles` nach `def open_` ermitteln) verwirft die Ansicht. Tests dazu.
   Test: `QT_QPA_PLATFORM=offscreen uv run pytest tests -q -k "not ui"` -> grün.
-- [ ] **Step 10: Dokumentation und Gesamtlauf**
+- [x] **Step 10: Dokumentation und Gesamtlauf**
   Files: `docs/technical-design.md` (Abschnitt zu Session/Service; per `searchFiles` nach `FolderSession` lokalisieren), `CHANGELOG.md`
   Change: Kurzer Absatz zu Ansichtsbereich, `plan_move_back`, `list_destination_images`, Entfernen-Pfaden. CHANGELOG „Unreleased“ ergänzen.
   Test: `QT_QPA_PLATFORM=offscreen uv run pytest -q`, `uv run ruff check src tests`, `uv run ruff format --check`, `uv run pyright` -> alle grün.
@@ -80,10 +80,10 @@ Der Anwendungskern (Ports, Dateisystem, Session, Service) kann eine Ordneransich
 
 ## Done when
 
-- [ ] Alle in Schritt 2–9 genannten Tests existieren und sind grün; zuvor waren sie rot.
-- [ ] Hauptansicht unverändert: gesamte bisherige Testsuite grün.
-- [ ] Der Quellordner ist nach Copy-Entfernen byte-identisch, nach Move-Rückführung enthält er genau die zurückverschobenen Dateien.
-- [ ] `QT_QPA_PLATFORM=offscreen uv run pytest -q`, `uv run ruff check src tests`, `uv run ruff format --check`, `uv run pyright` fehlerfrei.
+- [x] Alle in Schritt 2–9 genannten Tests existieren und sind grün; zuvor waren sie rot.
+- [x] Hauptansicht unverändert: gesamte bisherige Testsuite grün.
+- [x] Der Quellordner ist nach Copy-Entfernen byte-identisch, nach Move-Rückführung enthält er genau die zurückverschobenen Dateien.
+- [x] `QT_QPA_PLATFORM=offscreen uv run pytest -q`, `uv run ruff check src tests`, `uv run ruff format --check`, `uv run pyright` fehlerfrei.
 
 ## Progress log
 
@@ -100,5 +100,5 @@ Der Anwendungskern (Ports, Dateisystem, Session, Service) kann eine Ordneransich
 - 2026-12-18 Step 7: done; tests first exposed stale view lists after toggle-off and unguarded toggles to other slots. `QT_QPA_PLATFORM=offscreen uv run pytest tests/integration/test_slot_view_service.py tests/integration/test_store.py -q`: 48 passed. Middle/last/only removals, modified-copy refusal, source bytes, and other-slot guard pass; Ruff/format and scoped Pyright pass.
 - 2026-12-18 Step 8: done; Move-slot return validates destination/source names and fingerprints, preserves shared/identical-sidecar rules, and adds a `MOVE_RETURNED` undo entry; the existing `LogEvent.COPY` carries `operation_kind=MOVE_RETURNED` (no new LogEvent). `QT_QPA_PLATFORM=offscreen uv run pytest tests/integration/test_slot_view_service.py tests/integration/test_fsops.py -q`: 63 passed, 1 Windows-specific skip. Ruff/format and scoped Pyright passed.
 - 2026-12-18 Step 9: done; generalized the session undo stack to `MOVE`, `COPY_REMOVED` and `MOVE_RETURNED`; Copy undo only records unchanged, reproducible managed copies, and confirmed modified-copy removal creates no entry. `refresh()` now updates the active Copy/Move list; opening another source folder resets the view and clears undo. Added coverage for copy bytes, main-view undo, return order/conflicts, external refresh and folder switching. `QT_QPA_PLATFORM=offscreen uv run pytest tests -q -k "not ui"`: 426 passed, 1 Windows-specific skip, 100 deselected; Ruff/format and scoped Pyright passed.
-- 2026-12-18 Step 10: documentation changes completed. `QT_QPA_PLATFORM=offscreen uv run pytest -q`: 526 passed, 1 Windows-specific skip; full Ruff check and format check passed. The unchanged full `uv run pyright` reported the 11 known issues in `ui/image_list.py`, `ui/main_window.py`, `tests/ui/test_keyboard.py`, `tests/ui/test_main_window.py` and `tests/unit/test_slots.py`; per user request these are deferred for separate repair. Step 10 remains unchecked because its all-green test criterion is not met.
+- 2026-12-18 Step 10: done; documented slot views in `docs/technical-design.md` and `CHANGELOG.md`. The initial full Pyright run found 11 existing diagnostics, which were handled in the separate Pyright cleanup. Final verification: `QT_QPA_PLATFORM=offscreen uv run pytest -q` (526 passed, 1 Windows-specific skip), `uv run ruff check src tests`, `uv run ruff format --check`, and `uv run pyright` (0 errors) all passed.
 

@@ -47,7 +47,7 @@ Empfohlene Ausführung: Skill `plan-execute`, Economy-Stufe, neue Sitzung. Unabh
   Files: `src/vuechoixgarde/ui/main_window.py` (Info-Zeile in `_build_ui`, ca. Zeilen 246–268)
   Change: `progress.setMaximumWidth(180)` entfernen; `progress.setMinimumWidth(240)`. In `info` Layout-Stretches über zwei Modulkonstanten festlegen (`_INFO_NAME_STRETCH = 2`, `_INFO_PROGRESS_STRETCH = 5`, mit Kommentar auf Englisch: „progress bar takes roughly 55 % of the row“); `info.addWidget(self.filename_label, _INFO_NAME_STRETCH)`, `info.addWidget(self.progress, _INFO_PROGRESS_STRETCH)`; Stern, `selected_label` und `progress_text` bleiben ohne Stretch. `info.setSpacing(16)`; zwischen `filename_label` und dem Rest ein vertikaler Trennstrich (`QFrame` mit `Shape.VLine`, `Shadow.Plain`, ObjectName `infoSeparator`). Die Konstanten sind der Stellknopf, falls der Nutzer die Breite anpassen will. Falls der Test aus Schritt 5 bei 1100 px nicht in 45–65 % landet: Konstanten anpassen (nur diese), nicht die Testgrenzen.
   Test: `QT_QPA_PLATFORM=offscreen uv run pytest tests/ui/test_main_window.py -q` -> grün.
-- [ ] **Step 7: Dokumentation und Gesamtlauf**
+- [x] **Step 7: Dokumentation und Gesamtlauf**
   Files: `CHANGELOG.md`, `docs/user-guide.md` (nur der Abschnitt zum Bilderpanel/Zoom, per `searchFiles` nach `F2` und `zoom` finden), `docs/manual-test-plan.md` (je ein Prüfpunkt: Zoom über 100 % hinein und wieder bis zur Fit-Ansicht heraus; Panel-Button rechts mit Dreieck; Fortschrittsbalken Breite)
   Change: Je ein kurzer Eintrag. Danach Gesamtlauf.
   Test: `QT_QPA_PLATFORM=offscreen uv run pytest -q`, `uv run ruff check src tests`, `uv run ruff format --check`, `uv run pyright` -> alle grün (erwartet: bisherige 382+ Tests bestehen, 1 Windows-Skip).
@@ -62,10 +62,10 @@ Empfohlene Ausführung: Skill `plan-execute`, Economy-Stufe, neue Sitzung. Unabh
 
 ## Done when
 
-- [ ] Hinein- und wieder Herauszoomen (Rad und `+`/`-`) landet immer exakt in der fensterfüllenden Ansicht, auch nach dem Nachladen der vollen Auflösung; Tests aus Schritt 1 grün.
-- [ ] Panel-Button ist das letzte Element der oberen Leiste, Dreieck-Icon wechselt mit dem Zustand (auch bei `F2`).
-- [ ] Fortschrittsbalken liegt bei 1100 px Fensterbreite zwischen 45 % und 65 % der Breite; Dateiname und Zähler sind durch Abstand und Trennstrich getrennt.
-- [ ] Alle Tests, Ruff und Pyright laufen fehlerfrei (`QT_QPA_PLATFORM=offscreen uv run pytest -q`).
+- [x] Hinein- und wieder Herauszoomen (Rad und `+`/`-`) landet immer exakt in der fensterfüllenden Ansicht, auch nach dem Nachladen der vollen Auflösung; Tests aus Schritt 1 grün.
+- [x] Panel-Button ist das letzte Element der oberen Leiste, Dreieck-Icon wechselt mit dem Zustand (auch bei `F2`).
+- [x] Fortschrittsbalken liegt bei 1100 px Fensterbreite zwischen 45 % und 65 % der Breite; Dateiname und Zähler sind durch Abstand und Trennstrich getrennt.
+- [x] Alle Tests, Ruff und Pyright laufen fehlerfrei (`QT_QPA_PLATFORM=offscreen uv run pytest -q`).
 
 ## Progress log
 - 2026-12-18 Step 1: done
@@ -74,4 +74,5 @@ Empfohlene Ausführung: Skill `plan-execute`, Economy-Stufe, neue Sitzung. Unabh
 - 2026-12-18 Step 4: done
 - 2026-12-18 Step 5: done
 - 2026-12-18 Step 6: done
+- 2026-12-18 Step 7: done — pytest: 526 passed, 1 Windows-spezifischer Skip; Ruff-Check/Format und Pyright (0 Fehler) grün.
 
