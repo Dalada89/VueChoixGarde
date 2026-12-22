@@ -17,6 +17,7 @@ _datas = [
 _datas.extend(
     (
         (str(SOURCE / "resources" / "theme.qss"), "vuechoixgarde/resources"),
+        (str(SOURCE / "resources" / "icons"), "vuechoixgarde/resources/icons"),
         (str(SOURCE / "resources" / "sounds" / "added.wav"), "vuechoixgarde/resources/sounds"),
         (str(SOURCE / "resources" / "sounds" / "README.txt"), "vuechoixgarde/resources/sounds"),
         (str(ROOT / "README.md"), "."),
@@ -58,6 +59,7 @@ _metadata = [
 _hiddenimports = [
     "PySide6.QtCore",
     "PySide6.QtGui",
+    "PySide6.QtSvg",
     "PySide6.QtWidgets",
     "PySide6.QtMultimedia",
     "PySide6.QtNetwork",
@@ -72,7 +74,6 @@ _excludes = [
     "PySide6.QtWebEngineWidgets",
     "PySide6.QtPdf",
     "PySide6.QtPdfWidgets",
-    "PySide6.QtSvg",
     "PySide6.QtSvgWidgets",
     "PySide6.QtOpenGL",
     "PySide6.QtOpenGLWidgets",

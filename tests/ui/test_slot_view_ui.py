@@ -412,11 +412,11 @@ def test_slot_view_does_not_add_top_toolbar_widgets(
     assert toolbar_item is not None
     top_toolbar = toolbar_item.layout()
     assert top_toolbar is not None
-    assert top_toolbar.count() == 8
+    assert top_toolbar.count() == 9
 
     _enter_slot_view(qtbot, window)
 
-    assert top_toolbar.count() == 8
+    assert top_toolbar.count() == 9
 
 
 @pytest.mark.parametrize(

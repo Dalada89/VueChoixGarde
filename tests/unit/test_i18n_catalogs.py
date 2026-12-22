@@ -7,7 +7,14 @@ from vuechoixgarde.ui import texts
 
 _CATALOG_DIR = Path(texts.__file__).parents[1] / "i18n"
 _PLACEHOLDER = re.compile(r"\{([a-zA-Z_][a-zA-Z0-9_]*)\}")
-_UNTRANSLATED_ALLOWLIST = {"app_title", "ok", "profile_status", "slots_tab"}
+_UNTRANSLATED_ALLOWLIST = {
+    "app_title",
+    "ok",
+    "profile_status",
+    "slots_tab",
+    "sort_ascending_short",
+    "sort_descending_short",
+}
 
 
 def _catalog(code: str) -> dict[str, str]:

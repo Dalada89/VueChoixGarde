@@ -141,18 +141,18 @@ def test_language_retranslation_works_without_open_folder(qtbot: QtBot, tmp_path
 
     set_language("de")
     window._retranslate()
-    assert window.open_button.text() == "Ordner öffnen…"
+    assert window.open_button.text() == "Öffnen"
     assert window.image_view.message == text("empty")
     assert window.profile_label.text() == text("empty")
 
     set_language("fr")
     window._retranslate()
-    assert window.open_button.text() == "Ouvrir un dossier…"
+    assert window.open_button.text() == "Ouvrir"
     assert window.filename_label.text() == text("filename")
 
     set_language("en")
     window._retranslate()
-    assert window.open_button.text() == "Open folder…"
+    assert window.open_button.text() == "Open"
     assert window.progress_text.text() == "0 of 0"
     window.close()
 

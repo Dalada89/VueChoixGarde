@@ -15,6 +15,27 @@ QPushButton {
     padding: 6px 10px;
 }
 QPushButton:hover { background-color: $hover; }
+QToolButton {
+    background-color: transparent;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    padding: 5px 8px;
+}
+QToolButton:hover { background-color: $hover; }
+QToolButton:pressed { background-color: $border_soft; }
+QToolButton:disabled { color: $text_dim; }
+QToolButton::menu-indicator {
+    subcontrol-origin: padding;
+    subcontrol-position: right bottom;
+    right: 3px;
+    bottom: 3px;
+}
+QToolButton[popupMode="2"] { padding-right: 14px; }
+QFrame#toolSeparator {
+    background-color: $border_soft;
+    max-width: 1px;
+    margin: 4px 2px;
+}
 QFrame#slotStripe { background-color: palette(button); border-radius: 2px; }
 QFrame#slotViewBanner {
     background-color: $panel;
@@ -35,7 +56,7 @@ QLabel#keyLabel { font-weight: bold; }
 QFrame#slotEditorRow { background-color: $panel; border-radius: 4px; }
 QLabel#colorSample { background-color: palette(window); border: 1px solid $text; border-radius: 3px; }
 QPushButton:disabled { color: $text_dim; border-color: $border_soft; }
-QPushButton:focus, QLineEdit:focus, QComboBox:focus, QCheckBox:focus,
+QPushButton:focus, QToolButton:focus, QLineEdit:focus, QComboBox:focus, QCheckBox:focus,
 QTableWidget:focus, QTabBar::tab:focus, QAbstractButton:focus, QProgressBar:focus {
     outline: 2px solid $focus;
     border: 2px solid $focus;

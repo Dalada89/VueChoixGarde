@@ -39,6 +39,9 @@ def main() -> None:
         "| libde265 (pi-heif native wheel, where present) | LGPL-3.0-or-later | HEVC decoder. |",
         "| VueChoixGarde added sound | CC0 1.0 Universal | Original generated WAV cue; see "
         "`src/vuechoixgarde/resources/sounds/README.txt`. |",
+        "| Lucide icons (lucide-static 1.95.0) | ISC (some icons MIT) | "
+        "Open-source icons from https://lucide.dev; licence text: "
+        "`src/vuechoixgarde/resources/icons/LICENSE-lucide.txt`. |",
     ]
     content = (
         """# Third-Party Notices

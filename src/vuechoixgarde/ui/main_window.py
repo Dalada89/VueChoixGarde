@@ -11,13 +11,13 @@ from PySide6.QtCore import (
     QLibraryInfo,
     QObject,
     QPoint,
+    QSize,
     Qt,
     QTimer,
     QTranslator,
 )
 from PySide6.QtGui import (
     QCloseEvent,
-    QColor,
     QFontMetrics,
     QGuiApplication,
     QImage,
@@ -41,8 +41,8 @@ from PySide6.QtWidgets import (
     QMenu,
     QMessageBox,
     QProgressBar,
-    QPushButton,
     QSizePolicy,
+    QToolButton,
     QVBoxLayout,
     QWidget,
 )
@@ -80,7 +80,7 @@ from vuechoixgarde.ports.log import LogEvent, LogLevel
 from vuechoixgarde.ports.models import Settings
 from vuechoixgarde.ui import theme
 from vuechoixgarde.ui.help_dialog import HelpDialog
-from vuechoixgarde.ui.icons import triangle_icon
+from vuechoixgarde.ui.icons import lucide_icon
 from vuechoixgarde.ui.image_list import ImageListPanel
 from vuechoixgarde.ui.image_view import ImageView
 from vuechoixgarde.ui.keyboard import (
@@ -246,33 +246,63 @@ class MainWindow(QMainWindow):
         layout.setSpacing(10)
 
         top = QHBoxLayout()
+        self.open_button = QToolButton()
+        self.open_button.setText(text("open_folder_short"))
+        self.open_button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        self.open_button.clicked.connect(self._choose_folder)
+        top.addWidget(self.open_button)
+        self.refresh_button = QToolButton()
+        self.refresh_button.clicked.connect(lambda: self._run_file(self.runtime.service.refresh))
+        top.addWidget(self.refresh_button)
+
+        separator = QFrame()
+        separator.setObjectName("toolSeparator")
+        separator.setFrameShape(QFrame.Shape.VLine)
+        top.addWidget(separator)
+
         self.profile_label = QLabel(text("empty"))
         self.profile_label.setMinimumWidth(160)
         self.profile_label.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         top.addWidget(self.profile_label, 1)
-        self.open_button = QPushButton(text("open_folder"))
-        self.open_button.clicked.connect(self._choose_folder)
-        top.addWidget(self.open_button)
-        self.sort_button = QPushButton(text("sort_ascending"))
+        self.sort_button = QToolButton()
+        self.sort_button.setText(text("sort_ascending_short"))
         self.sort_button.clicked.connect(self._toggle_sort)
         top.addWidget(self.sort_button)
-        self.refresh_button = QPushButton(text("refresh"))
-        self.refresh_button.clicked.connect(lambda: self._run_file(self.runtime.service.refresh))
-        top.addWidget(self.refresh_button)
-        self.reconcile_button = QPushButton(text("reconcile"))
-        self.reconcile_button.clicked.connect(
+
+        separator = QFrame()
+        separator.setObjectName("toolSeparator")
+        separator.setFrameShape(QFrame.Shape.VLine)
+        top.addWidget(separator)
+
+        self.settings_button = QToolButton()
+        self.settings_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        self.settings_menu = QMenu(self)
+        self.settings_action = self.settings_menu.addAction(text("settings_menu_item"))
+        self.settings_action.triggered.connect(self._open_settings)
+        self.reconcile_action = self.settings_menu.addAction(text("reconcile_menu_item"))
+        self.reconcile_action.triggered.connect(
             lambda: self._run_file(self.runtime.service.reconcile)
         )
-        top.addWidget(self.reconcile_button)
-        self.settings_button = QPushButton(text("settings"))
-        self.settings_button.clicked.connect(self._open_settings)
+        self.settings_button.setMenu(self.settings_menu)
         top.addWidget(self.settings_button)
-        self.help_button = QPushButton(text("help"))
+        self.help_button = QToolButton()
         self.help_button.clicked.connect(self._show_help)
         top.addWidget(self.help_button)
-        self.image_list_button = QPushButton()
+        self.image_list_button = QToolButton()
         self.image_list_button.clicked.connect(self._toggle_image_list)
         top.addWidget(self.image_list_button)
+
+        for button in (
+            self.open_button,
+            self.refresh_button,
+            self.sort_button,
+            self.settings_button,
+            self.help_button,
+            self.image_list_button,
+        ):
+            button.setIconSize(QSize(20, 20))
+            button.setMinimumHeight(32)
+            button.setAutoRaise(False)
         layout.addLayout(top)
 
         self.slot_view_banner = QFrame()
@@ -359,11 +389,17 @@ class MainWindow(QMainWindow):
         self._sync_image_list_button(False)
         self.profile_label.setAccessibleName(text("current_profile"))
         self.open_button.setAccessibleName(text("open_folder"))
+        self.open_button.setToolTip(text("open_folder_tooltip"))
         self.sort_button.setAccessibleName(text("sort_ascending"))
+        self.sort_button.setToolTip(text("sort_tooltip_ascending"))
         self.refresh_button.setAccessibleName(text("refresh"))
-        self.reconcile_button.setAccessibleName(text("reconcile"))
+        self.refresh_button.setToolTip(text("refresh_tooltip"))
         self.settings_button.setAccessibleName(text("settings"))
+        self.settings_button.setToolTip(text("settings_menu_tooltip"))
+        self.reconcile_action.setToolTip(text("reconcile_tooltip"))
+        self.reconcile_action.setStatusTip(text("reconcile_tooltip"))
         self.help_button.setAccessibleName(text("help"))
+        self.help_button.setToolTip(text("help_tooltip"))
         self.filename_label.setAccessibleName(text("filename"))
         self.selected_label.setAccessibleName(text("selected_count", count=0))
         self.progress_text.setAccessibleName(text("progress", current=0, total=0))
@@ -371,7 +407,7 @@ class MainWindow(QMainWindow):
     def _set_open_state(self, opened: bool) -> None:
         self.sort_button.setEnabled(opened)
         self.refresh_button.setEnabled(opened)
-        self.reconcile_button.setEnabled(opened and self.runtime.register_available)
+        self.reconcile_action.setEnabled(opened and self.runtime.register_available)
 
     def _load_qt_translation(self, language: str) -> None:
         application = QApplication.instance()
@@ -404,25 +440,30 @@ class MainWindow(QMainWindow):
 
     def _retranslate(self) -> None:
         self.setWindowTitle(text("app_title"))
-        self.open_button.setText(text("open_folder"))
+        descending = self.view.snapshot.descending if self.view is not None else False
+        self.open_button.setText(text("open_folder_short"))
         self.sort_button.setText(
-            text(
-                "sort_descending"
-                if self.view and self.view.snapshot.descending
-                else "sort_ascending"
-            )
+            text("sort_descending_short" if descending else "sort_ascending_short")
         )
-        self.refresh_button.setText(text("refresh"))
-        self.reconcile_button.setText(text("reconcile"))
-        self.settings_button.setText(text("settings"))
-        self.help_button.setText(text("help"))
+        self.settings_action.setText(text("settings_menu_item"))
+        self.reconcile_action.setText(text("reconcile_menu_item"))
+        self.open_button.setToolTip(text("open_folder_tooltip"))
+        self.sort_button.setToolTip(
+            text("sort_tooltip_descending" if descending else "sort_tooltip_ascending")
+        )
+        self.refresh_button.setToolTip(text("refresh_tooltip"))
+        self.settings_button.setToolTip(text("settings_menu_tooltip"))
+        self.reconcile_action.setToolTip(text("reconcile_tooltip"))
+        self.reconcile_action.setStatusTip(text("reconcile_tooltip"))
+        self.help_button.setToolTip(text("help_tooltip"))
         self._sync_image_list_button(self.image_list_dock.isVisible())
         self.busy_label.setText(text("busy"))
         self.profile_label.setAccessibleName(text("current_profile"))
         self.open_button.setAccessibleName(text("open_folder"))
-        self.sort_button.setAccessibleName(self.sort_button.text())
+        self.sort_button.setAccessibleName(
+            text("sort_descending" if descending else "sort_ascending")
+        )
         self.refresh_button.setAccessibleName(text("refresh"))
-        self.reconcile_button.setAccessibleName(text("reconcile"))
         self.settings_button.setAccessibleName(text("settings"))
         self.help_button.setAccessibleName(text("help"))
         self.star_label.setAccessibleName(text("selected_accessible"))
@@ -460,6 +501,11 @@ class MainWindow(QMainWindow):
             self._apply_view(self.view)
 
     def _refresh_icons(self) -> None:
+        colours = theme.current_colours()
+        self.open_button.setIcon(lucide_icon("folder-open", colours.text, colours.text_dim))
+        self.refresh_button.setIcon(lucide_icon("refresh-cw", colours.text, colours.text_dim))
+        self.settings_button.setIcon(lucide_icon("settings", colours.text, colours.text_dim))
+        self.help_button.setIcon(lucide_icon("circle-help", colours.text, colours.text_dim))
         self._sync_image_list_button(self.image_list_dock.isVisible())
 
     def _on_system_scheme_changed(self, *_: object) -> None:
@@ -467,9 +513,9 @@ class MainWindow(QMainWindow):
             self._apply_theme("system")
 
     def _sync_image_list_button(self, expanded: bool) -> None:
-        self.image_list_button.setIcon(
-            triangle_icon(points_left=not expanded, color=QColor(theme.current_colours().text))
-        )
+        colours = theme.current_colours()
+        icon_name = "panel-right-close" if expanded else "panel-right-open"
+        self.image_list_button.setIcon(lucide_icon(icon_name, colours.text, colours.text_dim))
         self.image_list_button.setProperty("panelExpanded", expanded)
         self.image_list_button.setToolTip(text("image_list_toggle_tooltip"))
         self.image_list_button.setAccessibleName(text("image_list_toggle_accessible"))
@@ -811,7 +857,13 @@ class MainWindow(QMainWindow):
         self.profile_label.setText(Path(snapshot.source_path).name or snapshot.source_path)
         self.profile_label.setToolTip(text("source_folder", path=snapshot.source_path))
         self.sort_button.setText(
+            text("sort_descending_short" if snapshot.descending else "sort_ascending_short")
+        )
+        self.sort_button.setAccessibleName(
             text("sort_descending" if snapshot.descending else "sort_ascending")
+        )
+        self.sort_button.setToolTip(
+            text("sort_tooltip_descending" if snapshot.descending else "sort_tooltip_ascending")
         )
         self.sort_button.setEnabled(self.runtime.settings_writable)
         current_name = snapshot.current_name
