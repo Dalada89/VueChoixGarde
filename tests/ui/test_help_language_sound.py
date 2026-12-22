@@ -153,7 +153,7 @@ def test_language_retranslation_works_without_open_folder(qtbot: QtBot, tmp_path
     set_language("en")
     window._retranslate()
     assert window.open_button.text() == "Open"
-    assert window.progress_text.text() == "0 of 0"
+    assert window.progress_text.text() == "0 of 0 (0%)"
     window.close()
 
 

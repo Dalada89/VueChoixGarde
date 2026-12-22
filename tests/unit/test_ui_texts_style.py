@@ -11,6 +11,7 @@ def test_ui_color_pairs_meet_body_text_contrast_target() -> None:
 
 
 def test_ui_text_source_uses_named_placeholders() -> None:
-    assert text("progress", current=3, total=8) == "3 of 8"
-    assert "{current}" in _catalog("en")["progress"]
-    assert "{total}" in _catalog("en")["progress"]
+    assert text("progress_with_percent", current=3, total=8, percent=38) == "3 of 8 (38%)"
+    assert "{current}" in _catalog("en")["progress_with_percent"]
+    assert "{total}" in _catalog("en")["progress_with_percent"]
+    assert "{percent}" in _catalog("en")["progress_with_percent"]

@@ -114,7 +114,7 @@
   "empty": "Ordner zum Prüfen von Bildern öffnen.",
   "empty_folder": "Keine unterstützten Bilder in diesem Ordner.",
   "filename": "Kein Bild",
-  "progress": "{current} von {total}",
+  "progress_with_percent": "{current} von {total} ({percent} %)",
   "selected_count": "Ausgewählte Bilder: {count}",
   "open_dialog_title": "Quellordner öffnen",
   "name_dialog_title": "Zielordnernamen wählen",

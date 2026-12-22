@@ -70,6 +70,7 @@ from vuechoixgarde.core.comparison import comparison_key
 from vuechoixgarde.core.folder_names import FolderNameError, validate_folder_name
 from vuechoixgarde.core.keys import displayed_key_label, update_learned_key_labels
 from vuechoixgarde.core.navigation import NavigationDirection
+from vuechoixgarde.core.progress import progress_percent
 from vuechoixgarde.core.slots import SlotMode
 from vuechoixgarde.core.sorting import sort_names
 from vuechoixgarde.imaging.cache import DecodedImageCache
@@ -99,11 +100,6 @@ from vuechoixgarde.ui.texts import set_language, text
 from vuechoixgarde.ui.workers import WorkerPools
 
 _Result = TypeVar("_Result")
-
-
-# The progress bar takes roughly 55 % of the row.
-_INFO_NAME_STRETCH = 2
-_INFO_PROGRESS_STRETCH = 5
 
 
 _STATE_PRESENTATION = {
@@ -242,8 +238,13 @@ class MainWindow(QMainWindow):
     def _build_ui(self) -> None:
         root = QWidget(self)
         layout = QVBoxLayout(root)
-        layout.setContentsMargins(12, 12, 12, 12)
-        layout.setSpacing(10)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+
+        upper = QWidget()
+        upper_layout = QVBoxLayout(upper)
+        upper_layout.setContentsMargins(12, 12, 12, 10)
+        upper_layout.setSpacing(10)
 
         top = QHBoxLayout()
         self.open_button = QToolButton()
@@ -303,7 +304,7 @@ class MainWindow(QMainWindow):
             button.setIconSize(QSize(20, 20))
             button.setMinimumHeight(32)
             button.setAutoRaise(False)
-        layout.addLayout(top)
+        upper_layout.addLayout(top)
 
         self.slot_view_banner = QFrame()
         self.slot_view_banner.setObjectName("slotViewBanner")
@@ -327,13 +328,29 @@ class MainWindow(QMainWindow):
         banner_text_layout.addWidget(self.slot_view_banner_hint)
         banner_layout.addLayout(banner_text_layout, 1)
         self.slot_view_banner.hide()
-        layout.addWidget(self.slot_view_banner)
+        upper_layout.addWidget(self.slot_view_banner)
 
         self.image_view = ImageView(text("empty"))
         self.image_view.setAccessibleName(text("image_accessible"))
         self.image_view.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
-        layout.addWidget(self.image_view, 1)
+        upper_layout.addWidget(self.image_view, 1)
 
+        layout.addWidget(upper, 1)
+
+        self.progress = QProgressBar()
+        self.progress.setObjectName("progressStrip")
+        self.progress.setTextVisible(False)
+        self.progress.setFixedHeight(3)
+        self.progress.setAccessibleName(text("progress_accessible"))
+        self.progress.setRange(0, 100)
+        self.progress.setValue(0)
+        self.progress.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        layout.addWidget(self.progress)
+
+        lower = QWidget()
+        lower_layout = QVBoxLayout(lower)
+        lower_layout.setContentsMargins(12, 8, 12, 12)
+        lower_layout.setSpacing(10)
         info = QHBoxLayout()
         info.setSpacing(16)
         self.filename_label = QLabel(text("filename"))
@@ -341,7 +358,7 @@ class MainWindow(QMainWindow):
         self.filename_label.setSizePolicy(
             QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred
         )
-        info.addWidget(self.filename_label, _INFO_NAME_STRETCH)
+        info.addWidget(self.filename_label, 1)
         separator = QFrame()
         separator.setFrameShape(QFrame.Shape.VLine)
         separator.setFrameShadow(QFrame.Shadow.Plain)
@@ -353,15 +370,10 @@ class MainWindow(QMainWindow):
         info.addWidget(self.star_label)
         self.selected_label = QLabel(text("selected_count", count=0))
         info.addWidget(self.selected_label)
-        self.progress_text = QLabel(text("progress", current=0, total=0))
+        self.progress_text = QLabel(text("progress_with_percent", current=0, total=0, percent=0))
+        self.progress_text.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         info.addWidget(self.progress_text)
-        self.progress = QProgressBar()
-        self.progress.setAccessibleName(text("progress_accessible"))
-        self.progress.setRange(0, 100)
-        self.progress.setValue(0)
-        self.progress.setMinimumWidth(240)
-        info.addWidget(self.progress, _INFO_PROGRESS_STRETCH)
-        layout.addLayout(info)
+        lower_layout.addLayout(info)
 
         self.slot_panel = QFrame()
         self.slot_panel.setObjectName("panel")
@@ -369,11 +381,12 @@ class MainWindow(QMainWindow):
         self.slot_layout.setContentsMargins(8, 8, 8, 8)
         self.slot_layout.setHorizontalSpacing(8)
         self.slot_layout.setVerticalSpacing(6)
-        layout.addWidget(self.slot_panel)
+        lower_layout.addWidget(self.slot_panel)
         self.busy_label = QLabel(text("busy"))
         self.busy_label.setObjectName("busyLabel")
         self.busy_label.hide()
-        layout.addWidget(self.busy_label)
+        lower_layout.addWidget(self.busy_label)
+        layout.addWidget(lower)
         self.setCentralWidget(root)
         self.image_list = ImageListPanel(self)
         self.image_list.image_requested.connect(self._navigate_to_image)
@@ -402,7 +415,9 @@ class MainWindow(QMainWindow):
         self.help_button.setToolTip(text("help_tooltip"))
         self.filename_label.setAccessibleName(text("filename"))
         self.selected_label.setAccessibleName(text("selected_count", count=0))
-        self.progress_text.setAccessibleName(text("progress", current=0, total=0))
+        self.progress_text.setAccessibleName(
+            text("progress_with_percent", current=0, total=0, percent=0)
+        )
 
     def _set_open_state(self, opened: bool) -> None:
         self.sort_button.setEnabled(opened)
@@ -470,7 +485,9 @@ class MainWindow(QMainWindow):
         self.image_view.setAccessibleName(text("image_accessible"))
         self.filename_label.setAccessibleName(text("filename"))
         self.selected_label.setAccessibleName(text("selected_count", count=0))
-        self.progress_text.setAccessibleName(text("progress", current=0, total=0))
+        self.progress_text.setAccessibleName(
+            text("progress_with_percent", current=0, total=0, percent=0)
+        )
         self.progress.setAccessibleName(text("progress_accessible"))
         if self.view is not None:
             self._apply_view(self.view)
@@ -481,7 +498,7 @@ class MainWindow(QMainWindow):
             self.filename_label.setText(text("filename"))
             self.filename_label.setToolTip("")
             self.selected_label.setText(text("selected_count", count=0))
-            self.progress_text.setText(text("progress", current=0, total=0))
+            self.progress_text.setText(text("progress_with_percent", current=0, total=0, percent=0))
             self.progress.setValue(0)
             self.star_label.hide()
 
@@ -867,12 +884,21 @@ class MainWindow(QMainWindow):
         )
         self.sort_button.setEnabled(self.runtime.settings_writable)
         current_name = snapshot.current_name
+        progress_current = snapshot.image_index if current_name is not None else 0
+        self.progress_text.setText(
+            text(
+                "progress_with_percent",
+                current=progress_current,
+                total=snapshot.image_count,
+                percent=progress_percent(progress_current, snapshot.image_count),
+            )
+        )
+        self.progress.setRange(0, max(1, snapshot.image_count))
+        self.progress.setValue(progress_current)
         if current_name is None:
             self.filename_label.setText(text("filename"))
             self.filename_label.setToolTip("")
             self.selected_label.setText(text("selected_count", count=view.selected_image_count))
-            self.progress_text.setText(text("progress", current=0, total=snapshot.image_count))
-            self.progress.setRange(0, 0)
             self.star_label.hide()
             self.image_view.set_image(None)
             self.image_view.set_message(
@@ -886,11 +912,6 @@ class MainWindow(QMainWindow):
             self.filename_label.setText(display_name)
             self.filename_label.setToolTip(current_name)
             self.selected_label.setText(text("selected_count", count=view.selected_image_count))
-            self.progress_text.setText(
-                text("progress", current=snapshot.image_index, total=snapshot.image_count)
-            )
-            self.progress.setRange(0, max(1, snapshot.image_count))
-            self.progress.setValue(snapshot.image_index)
             self.star_label.setVisible(SlotState.SELECTED in view.slot_states)
             self._request_neighborhood(view)
         if snapshot.recovery_pending or snapshot.checking:

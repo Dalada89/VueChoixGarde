@@ -57,7 +57,7 @@ QFrame#slotEditorRow { background-color: $panel; border-radius: 4px; }
 QLabel#colorSample { background-color: palette(window); border: 1px solid $text; border-radius: 3px; }
 QPushButton:disabled { color: $text_dim; border-color: $border_soft; }
 QPushButton:focus, QToolButton:focus, QLineEdit:focus, QComboBox:focus, QCheckBox:focus,
-QTableWidget:focus, QTabBar::tab:focus, QAbstractButton:focus, QProgressBar:focus {
+QTableWidget:focus, QTabBar::tab:focus, QAbstractButton:focus {
     outline: 2px solid $focus;
     border: 2px solid $focus;
 }
@@ -67,13 +67,8 @@ QLineEdit {
     border-radius: 4px;
     padding: 5px;
 }
-QProgressBar {
-    background-color: $panel;
-    border: 1px solid $border_soft;
-    border-radius: 4px;
-    text-align: center;
-}
-QProgressBar::chunk { background-color: $accent; border-radius: 3px; }
+QProgressBar#progressStrip { background-color: $track; border: none; border-radius: 0; }
+QProgressBar#progressStrip::chunk { background-color: $accent; border-radius: 0; }
 QScrollBar:vertical { background: $window; width: 12px; }
 QScrollBar::handle:vertical { background: $handle; min-height: 24px; }
 QToolTip {

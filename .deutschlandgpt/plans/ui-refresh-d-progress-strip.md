@@ -85,3 +85,13 @@ Update `docs/manual-test-plan.md` result columns only if the user asks. Update `
 | `npm pack` needs network | Stop and report; no fallback icons are invented |
 | Many UI tests touch progress text/buttons | Explicit test update lists in C3.8 and D3.4 |
 | Part C and D edit the same function | Sequential execution only |
+
+## Progress log
+
+- 2026-12-22 D1: Added `tests/unit/test_progress.py` first and confirmed the expected import failure before implementing `core/progress.py`. The targeted tests then passed (24); Ruff check, format check (176 files) and Pyright (0 diagnostics) passed.
+- 2026-12-22 D2: Replaced the progress catalog key in de/en/fr and updated the placeholder test. The first prescribed check was 23 passed and one catalog-reference failure because the planned D3.2 consumer migration had not happened yet. Robin approved continuing to D3.2 before retrying; the same targeted check then passed (24).
+- 2026-12-22 D3: Added the upper/strip/lower layout, percent text and determinate range, token-based strip QSS, and the specified UI test updates. `test_main_window.py` passed (26), `test_accessibility.py` (5), `test_help_language_sound.py` (9), and `test_top_bar.py` (7); the three changed slot-view test nodes passed. The full `test_slot_view_ui.py` run and a filtered run of its remaining tests returned progress dots but no usable exit code; neither is reported as passed, and the exact commands were not repeated. Targeted unit tests passed (24); Ruff check, format check (176 files) and Pyright (0 diagnostics) passed.
+- 2026-12-22 D3.5: Captured and inspected six synthetic light/dark screenshots (first, middle and last image). The 3 px strip spans the content width, the accent is visible on a neutral track, the percentage text is right-aligned, and the info row remains readable. Removed `.pytest_cache/d/` after inspection.
+- 2026-12-22 D4: Updated the handoff with completion of UI refresh parts A-D and the outstanding platform/bundle verification risks. Final checks: targeted unit tests passed (24); `test_main_window.py` (26), `test_accessibility.py` (5), `test_help_language_sound.py` (9), and `test_top_bar.py` (7) passed; changed slot-view nodes passed (3), but the broader slot-view run has no usable exit status. Ruff check, format check (176 files), Pyright (0 diagnostics), and `git diff --check` passed. The full suite was not run, as Robin will run it in the terminal.
+
+- 2026-12-23 D4 follow-up: Robin reported the full terminal suite as 606 passed, 1 skipped in 202.83s. This user-run result supersedes the unresolved broad slot-view runner status; it was not independently reproduced by the agent.

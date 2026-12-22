@@ -114,7 +114,7 @@
   "empty": "Open a folder to review images.",
   "empty_folder": "No supported images in this folder.",
   "filename": "No image",
-  "progress": "{current} of {total}",
+  "progress_with_percent": "{current} of {total} ({percent}%)",
   "selected_count": "Selected images: {count}",
   "open_dialog_title": "Open source folder",
   "name_dialog_title": "Choose destination folder name",

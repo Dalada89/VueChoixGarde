@@ -114,7 +114,7 @@
   "empty": "Ouvrir un dossier pour examiner les images.",
   "empty_folder": "Aucune image prise en charge dans ce dossier.",
   "filename": "Aucune image",
-  "progress": "{current} sur {total}",
+  "progress_with_percent": "{current} sur {total} ({percent} %)",
   "selected_count": "Images sélectionnées : {count}",
   "open_dialog_title": "Ouvrir le dossier source",
   "name_dialog_title": "Choisir le nom du dossier de destination",
