@@ -91,6 +91,7 @@ def test_slot_status_result_for_moved_image_cannot_replace_refreshed_view(
         reopen_last_folder=False,
         sort_direction="asc",
         global_slot_template=(Slot("KeyW", "trash", "#FF7B7B", SlotMode.MOVE),),
+        theme="system",
     )
     old_view = runtime.service.open_folder(source)
     window = MainWindow(runtime)

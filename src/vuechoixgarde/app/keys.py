@@ -25,6 +25,7 @@ def learn_key_label(
         settings.schema_version,
         settings.language,
         settings.sound_enabled,
+        settings.theme,
         settings.sort_direction,
         settings.reopen_last_folder,
         settings.last_folder,

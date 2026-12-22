@@ -39,6 +39,7 @@ def slot_view_window(
             Slot("KeyR", "Moved", "#CC88AA", SlotMode.MOVE),
             Slot("KeyZ", "Undo", "#88BB66", SlotMode.COPY),
         ),
+        theme="system",
     )
     window = MainWindow(runtime)
 

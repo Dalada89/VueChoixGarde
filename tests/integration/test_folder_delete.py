@@ -18,6 +18,7 @@ def _open_runtime(tmp_path: Path, source_guard):
         reopen_last_folder=False,
         sort_direction="asc",
         global_slot_template=(Slot("KeyW", "Target", "#4488CC"),),
+        theme="system",
     )
     source_guard.seal(allowed_destinations={"Target"})
     runtime.service.open_folder(source)
@@ -229,6 +230,7 @@ def test_move_destination_is_detached_without_deleting_moved_group(
         reopen_last_folder=False,
         sort_direction="asc",
         global_slot_template=(Slot("KeyR", "Target", "#FF7B7B", SlotMode.MOVE),),
+        theme="system",
     )
     runtime.service.open_folder(source)
     try:

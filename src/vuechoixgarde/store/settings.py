@@ -21,12 +21,13 @@ from vuechoixgarde.store.damage import quarantine_damaged
 from vuechoixgarde.store.paths import prepare_application_data
 
 _COLOR_PATTERN = re.compile(r"#[0-9a-fA-F]{6}")
-_SETTINGS_SCHEMA_VERSION = 2
+_SETTINGS_SCHEMA_VERSION = 3
 _SETTINGS_FIELDS = frozenset(
     {
         "schema_version",
         "language",
         "sound_enabled",
+        "theme",
         "sort_direction",
         "reopen_last_folder",
         "last_folder",
@@ -34,6 +35,7 @@ _SETTINGS_FIELDS = frozenset(
         "learned_key_labels",
     }
 )
+_LEGACY_SETTINGS_FIELDS = _SETTINGS_FIELDS - {"theme"}
 
 
 class JsonSettingsStore:
@@ -51,6 +53,7 @@ class JsonSettingsStore:
             schema_version=_SETTINGS_SCHEMA_VERSION,
             language=default_language(locale_name),
             sound_enabled=True,
+            theme="system",
             sort_direction="asc",
             reopen_last_folder=False,
             last_folder=None,
@@ -87,7 +90,7 @@ class JsonSettingsStore:
             return SettingsLoadResult(
                 LoadStatus.DAMAGED, reason=SettingsErrorReason.INVALID_SETTINGS, detail=str(error)
             )
-        if settings.schema_version == 1:
+        if settings.schema_version < _SETTINGS_SCHEMA_VERSION:
             settings = self._migrate_legacy_settings(settings)
             try:
                 self.save(settings)
@@ -100,17 +103,19 @@ class JsonSettingsStore:
     @staticmethod
     def _migrate_legacy_settings(settings: Settings) -> Settings:
         slots = settings.global_slot_template
-        key_is_free = all(slot.key_position != "KeyR" for slot in slots)
-        name_is_free = all(
-            slot.destination_name is None
-            or comparison_key(slot.destination_name) != comparison_key("trash")
-            for slot in slots
-        )
-        if len(slots) < 12 and key_is_free and name_is_free:
-            slots += (DEFAULT_SLOTS[-1],)
+        if settings.schema_version == 1:
+            key_is_free = all(slot.key_position != "KeyR" for slot in slots)
+            name_is_free = all(
+                slot.destination_name is None
+                or comparison_key(slot.destination_name) != comparison_key("trash")
+                for slot in slots
+            )
+            if len(slots) < 12 and key_is_free and name_is_free:
+                slots += (DEFAULT_SLOTS[-1],)
         migrated = replace(
             settings,
             schema_version=_SETTINGS_SCHEMA_VERSION,
+            theme="system",
             global_slot_template=slots,
         )
         JsonSettingsStore.validate_settings(migrated)
@@ -140,6 +145,7 @@ class JsonSettingsStore:
             "schema_version": settings.schema_version,
             "language": settings.language,
             "sound_enabled": settings.sound_enabled,
+            "theme": settings.theme,
             "sort_direction": settings.sort_direction,
             "reopen_last_folder": settings.reopen_last_folder,
             "last_folder": settings.last_folder,
@@ -175,18 +181,32 @@ class JsonSettingsStore:
             ) from error
 
     def _parse_settings(self, value: object) -> Settings:
-        if not isinstance(value, dict) or set(value) != _SETTINGS_FIELDS:
+        if not isinstance(value, dict):
             raise ValueError("settings object has missing or unknown fields")
         data = cast(dict[str, object], value)
-        schema_version = data["schema_version"]
-        if type(schema_version) is not int or schema_version not in {1, _SETTINGS_SCHEMA_VERSION}:
+        schema_version = data.get("schema_version")
+        if type(schema_version) is not int or schema_version not in {
+            1,
+            2,
+            _SETTINGS_SCHEMA_VERSION,
+        }:
             raise ValueError("unsupported settings schema_version")
+        expected_fields = (
+            _SETTINGS_FIELDS
+            if schema_version == _SETTINGS_SCHEMA_VERSION
+            else _LEGACY_SETTINGS_FIELDS
+        )
+        if set(data) != expected_fields:
+            raise ValueError("settings object has missing or unknown fields")
         language = data["language"]
         if not isinstance(language, str) or language not in {"de", "en", "fr"}:
             raise ValueError("language must be de, en, or fr")
         sound_enabled = data["sound_enabled"]
         if type(sound_enabled) is not bool:
             raise ValueError("sound_enabled must be a boolean")
+        theme = data["theme"] if schema_version == _SETTINGS_SCHEMA_VERSION else "system"
+        if not isinstance(theme, str) or theme not in {"system", "light", "dark"}:
+            raise ValueError("theme must be system, light, or dark")
         sort_direction = data["sort_direction"]
         if not isinstance(sort_direction, str) or sort_direction not in {"asc", "desc"}:
             raise ValueError("sort_direction must be asc or desc")
@@ -202,7 +222,7 @@ class JsonSettingsStore:
         slots: list[Slot] = []
         for raw_slot in raw_slots:
             expected_slot_fields = {"key_position", "destination_name", "color"}
-            if schema_version == _SETTINGS_SCHEMA_VERSION:
+            if schema_version >= 2:
                 expected_slot_fields.add("mode")
             if not isinstance(raw_slot, dict) or set(raw_slot) != expected_slot_fields:
                 raise ValueError("slot has missing or unknown fields")
@@ -217,7 +237,7 @@ class JsonSettingsStore:
             if not isinstance(color, str) or _COLOR_PATTERN.fullmatch(color) is None:
                 raise ValueError("slot color must match #RRGGBB")
             mode = SlotMode.COPY
-            if schema_version == _SETTINGS_SCHEMA_VERSION:
+            if schema_version >= 2:
                 raw_mode = slot_data["mode"]
                 if not isinstance(raw_mode, str):
                     raise ValueError("slot mode must be a string")
@@ -243,6 +263,7 @@ class JsonSettingsStore:
             schema_version=schema_version,
             language=language,
             sound_enabled=sound_enabled,
+            theme=theme,
             sort_direction=sort_direction,
             reopen_last_folder=reopen,
             last_folder=last_folder,
@@ -256,6 +277,7 @@ class JsonSettingsStore:
     def validate_settings(settings: Settings) -> None:
         if type(settings.schema_version) is not int or settings.schema_version not in {
             1,
+            2,
             _SETTINGS_SCHEMA_VERSION,
         }:
             raise SettingsStoreError(
@@ -264,6 +286,10 @@ class JsonSettingsStore:
         if not isinstance(settings.language, str) or settings.language not in {"de", "en", "fr"}:
             raise SettingsStoreError(
                 SettingsErrorReason.INVALID_SETTINGS, detail="unsupported language"
+            )
+        if not isinstance(settings.theme, str) or settings.theme not in {"system", "light", "dark"}:
+            raise SettingsStoreError(
+                SettingsErrorReason.INVALID_SETTINGS, detail="unsupported theme"
             )
         if (
             type(settings.sound_enabled) is not bool

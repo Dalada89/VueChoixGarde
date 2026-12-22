@@ -4,6 +4,8 @@ from PySide6.QtCore import QPoint, QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QImage, QMouseEvent, QPainter, QPen, QResizeEvent, QWheelEvent
 from PySide6.QtWidgets import QFrame
 
+from vuechoixgarde.ui.style import ensure_contrast
+from vuechoixgarde.ui.theme import current_colours
 from vuechoixgarde.ui.zoom import ZoomState
 
 
@@ -65,9 +67,19 @@ class ImageView(QFrame):
         self.reset_zoom()
 
     def set_accent_color(self, color: str | None) -> None:
-        accent_color = QColor(color) if color is not None else None
-        if accent_color is not None and not accent_color.isValid():
+        if color is None:
             accent_color = None
+        else:
+            base_colour = QColor(color)
+            if not base_colour.isValid():
+                accent_color = None
+            else:
+                try:
+                    adjusted_colour = ensure_contrast(color, current_colours().window)
+                except ValueError:
+                    accent_color = base_colour
+                else:
+                    accent_color = QColor(adjusted_colour)
         if self._accent_color == accent_color:
             return
         self._accent_color = accent_color

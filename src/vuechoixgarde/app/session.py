@@ -224,6 +224,7 @@ class FolderSession:
             self.settings.schema_version,
             self.settings.language,
             self.settings.sound_enabled,
+            self.settings.theme,
             "desc" if descending else "asc",
             self.settings.reopen_last_folder,
             self.settings.last_folder,

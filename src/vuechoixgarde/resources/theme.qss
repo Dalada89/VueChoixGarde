@@ -1,0 +1,69 @@
+QWidget {
+    background-color: $window;
+    color: $text;
+    font-family: sans-serif;
+    font-size: 10pt;
+}
+QFrame#panel, QLabel#panel {
+    background-color: $panel;
+    border-radius: 5px;
+}
+QPushButton {
+    background-color: $panel;
+    border: 1px solid $border_button;
+    border-radius: 5px;
+    padding: 6px 10px;
+}
+QPushButton:hover { background-color: $hover; }
+QFrame#slotStripe { background-color: palette(button); border-radius: 2px; }
+QFrame#slotViewBanner {
+    background-color: $panel;
+    border: 1px solid $border_soft;
+    border-radius: 5px;
+}
+QLabel#slotViewBannerText { color: $text; font-weight: bold; }
+QLabel#slotViewBannerHint { color: $text_dim; }
+QFrame[slotViewActive="true"] {
+    border: 2px solid $focus;
+    border-radius: 5px;
+}
+QFrame[slotViewActive="true"] QLabel { font-weight: bold; }
+QFrame[slotDim="true"], QFrame[slotDim="true"] QLabel { color: $text_dim; }
+QLabel#busyLabel { color: $busy; font-weight: bold; }
+QLabel#validationMessage { color: $error; }
+QLabel#keyLabel { font-weight: bold; }
+QFrame#slotEditorRow { background-color: $panel; border-radius: 4px; }
+QLabel#colorSample { background-color: palette(window); border: 1px solid $text; border-radius: 3px; }
+QPushButton:disabled { color: $text_dim; border-color: $border_soft; }
+QPushButton:focus, QLineEdit:focus, QComboBox:focus, QCheckBox:focus,
+QTableWidget:focus, QTabBar::tab:focus, QAbstractButton:focus, QProgressBar:focus {
+    outline: 2px solid $focus;
+    border: 2px solid $focus;
+}
+QLineEdit {
+    background-color: $panel;
+    border: 1px solid $border_input;
+    border-radius: 4px;
+    padding: 5px;
+}
+QProgressBar {
+    background-color: $panel;
+    border: 1px solid $border_soft;
+    border-radius: 4px;
+    text-align: center;
+}
+QProgressBar::chunk { background-color: $accent; border-radius: 3px; }
+QScrollBar:vertical { background: $window; width: 12px; }
+QScrollBar::handle:vertical { background: $handle; min-height: 24px; }
+QToolTip {
+    background-color: $panel;
+    color: $text;
+    border: 1px solid $border_soft;
+}
+QMenu {
+    background-color: $panel;
+    color: $text;
+    border: 1px solid $border_soft;
+}
+QMenu::item:selected { background-color: $hover; }
+QMenu::item:disabled { color: $text_dim; }

@@ -52,6 +52,7 @@ class SettingsSubmission:
     sort_direction: str
     language: str
     sound_enabled: bool
+    theme: str
     global_slot_template: tuple[Slot, ...]
     profile_slots: tuple[Slot, ...] | None
     learned_key_labels: tuple[tuple[str, str], ...]
@@ -474,6 +475,13 @@ class SettingsDialog(QDialog):
             self.language_combo.addItem(label, code)
         self.language_combo.setCurrentIndex({"de": 0, "en": 1, "fr": 2}[settings.language])
         self.language_combo.setEnabled(not self.read_only)
+        self.theme_combo = QComboBox()
+        self.theme_combo.addItem(text("theme_system"), "system")
+        self.theme_combo.addItem(text("theme_light"), "light")
+        self.theme_combo.addItem(text("theme_dark"), "dark")
+        self.theme_combo.setCurrentIndex(self.theme_combo.findData(settings.theme))
+        self.theme_combo.setEnabled(not self.read_only)
+        self.theme_combo.setAccessibleName(text("theme_label"))
         self.sound_checkbox = QCheckBox(text("sound"))
         self.sound_checkbox.setChecked(settings.sound_enabled)
         self.sound_checkbox.setEnabled(not self.read_only)
@@ -483,6 +491,7 @@ class SettingsDialog(QDialog):
         )
         form.addRow(self.reopen_checkbox)
         form.addRow(text("language"), self.language_combo)
+        form.addRow(text("theme_label"), self.theme_combo)
         form.addRow(self.sound_checkbox)
         form.addRow(text("default_sort_direction"), self.sort_combo)
         form.addRow(self.log_button)
@@ -669,6 +678,7 @@ class SettingsDialog(QDialog):
             sort_direction=str(self.sort_combo.currentData()),
             language=str(self.language_combo.currentData()),
             sound_enabled=self.sound_checkbox.isChecked(),
+            theme=str(self.theme_combo.currentData()),
             global_slot_template=self.slot_editors["template"].slots(),
             profile_slots=profile_editor.slots() if profile_editor is not None else None,
             learned_key_labels=tuple(sorted(all_labels.items())),

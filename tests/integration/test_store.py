@@ -58,9 +58,10 @@ def test_settings_create_defaults_and_roundtrip(tmp_path: Path, fixed_clock) -> 
     assert loaded.settings == created.settings
 
     changed = Settings(
-        schema_version=2,
+        schema_version=3,
         language="fr",
         sound_enabled=False,
+        theme="system",
         sort_direction="desc",
         reopen_last_folder=True,
         last_folder="/tmp/example",
@@ -84,9 +85,10 @@ def test_settings_atomic_write_failure_preserves_old_file(
         lambda *_args: (_ for _ in ()).throw(OSError("replace failed")),
     )
     changed = Settings(
-        schema_version=2,
+        schema_version=3,
         language="fr",
         sound_enabled=False,
+        theme="system",
         sort_direction="asc",
         reopen_last_folder=False,
         last_folder=None,

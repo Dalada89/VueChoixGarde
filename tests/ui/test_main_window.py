@@ -93,6 +93,7 @@ def _open_slot_view(
         reopen_last_folder=False,
         sort_direction="asc",
         global_slot_template=(Slot("KeyW", "Sorted", "#FF7B7B", mode),),
+        theme="system",
     )
     window = MainWindow(runtime)
     qtbot.addWidget(window)
@@ -694,6 +695,7 @@ def test_ctrl_z_restores_move_and_updates_ui_without_playing_sound(
         sort_direction="asc",
         sound_enabled=True,
         global_slot_template=(Slot("KeyZ", "trash", "#FF7B7B", SlotMode.MOVE),),
+        theme="system",
     )
     window = MainWindow(runtime)
     qtbot.addWidget(window)
@@ -759,6 +761,7 @@ def test_ctrl_z_conflict_shows_error_and_preserves_both_files(
         reopen_last_folder=False,
         sort_direction="asc",
         global_slot_template=(Slot("KeyZ", "trash", "#FF7B7B", SlotMode.MOVE),),
+        theme="system",
     )
     window = MainWindow(runtime)
     qtbot.addWidget(window)
@@ -837,6 +840,7 @@ def test_move_slot_removes_image_and_refreshes_session_ui(
         sort_direction="asc",
         sound_enabled=True,
         global_slot_template=(Slot("KeyW", "trash", "#FF7B7B", SlotMode.MOVE),),
+        theme="system",
     )
     window = MainWindow(runtime)
     qtbot.addWidget(window)

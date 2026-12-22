@@ -177,6 +177,7 @@ def test_submission_captures_profile_rename_and_delete_button_state(
         reopen_last_folder=False,
         sort_direction="asc",
         global_slot_template=(Slot("KeyW", "Saved", "#4488CC"),),
+        theme="system",
     )
     source = tmp_path / "source"
     source.mkdir()

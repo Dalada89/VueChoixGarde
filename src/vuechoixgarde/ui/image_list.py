@@ -23,6 +23,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from vuechoixgarde.ui.style import ensure_contrast
+
 SlotInfo = tuple[str, str]
 
 
@@ -175,8 +177,9 @@ class ImageListDelegate(QStyledItemDelegate):
         )
 
         x = row_rect.right() - self._HORIZONTAL_PADDING - marker_width
+        background_name = option.palette.color(QPalette.ColorRole.Base).name()
         for color in colors:
-            painter.setPen(QColor(color))
+            painter.setPen(QColor(ensure_contrast(color, background_name)))
             painter.drawText(
                 QRect(x, row_rect.top(), self._STAR_WIDTH, row_rect.height()),
                 Qt.AlignmentFlag.AlignCenter,

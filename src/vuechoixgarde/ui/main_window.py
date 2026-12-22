@@ -17,7 +17,9 @@ from PySide6.QtCore import (
 )
 from PySide6.QtGui import (
     QCloseEvent,
+    QColor,
     QFontMetrics,
+    QGuiApplication,
     QImage,
     QKeyEvent,
     QKeySequence,
@@ -76,6 +78,7 @@ from vuechoixgarde.ports.errors import ImageDecodeError, ImageDecodeErrorReason
 from vuechoixgarde.ports.imaging import DecodedImage
 from vuechoixgarde.ports.log import LogEvent, LogLevel
 from vuechoixgarde.ports.models import Settings
+from vuechoixgarde.ui import theme
 from vuechoixgarde.ui.help_dialog import HelpDialog
 from vuechoixgarde.ui.icons import triangle_icon
 from vuechoixgarde.ui.image_list import ImageListPanel
@@ -91,6 +94,7 @@ from vuechoixgarde.ui.keyboard import (
 from vuechoixgarde.ui.settings_dialog import SettingsDialog, SettingsSubmission
 from vuechoixgarde.ui.slot_tile import SlotTile
 from vuechoixgarde.ui.sound import SoundPlayer
+from vuechoixgarde.ui.style import ensure_contrast
 from vuechoixgarde.ui.texts import set_language, text
 from vuechoixgarde.ui.workers import WorkerPools
 
@@ -173,6 +177,8 @@ class MainWindow(QMainWindow):
     def __init__(self, runtime: Runtime) -> None:
         super().__init__()
         self.runtime = runtime
+        self._theme_name: theme.ThemeName = theme.DEFAULT_THEME
+        self._system_scheme_signal_connected = False
         set_language(runtime.settings.language)
         self.workers = WorkerPools()
         self.cache = DecodedImageCache(max_entries=5, max_bytes=256 * 1024 * 1024)
@@ -224,9 +230,9 @@ class MainWindow(QMainWindow):
         self.setWindowTitle(text("app_title"))
         self.setMinimumSize(1000, 650)
         self.resize(1100, 760)
-        stylesheet = Path(__file__).parents[1] / "resources" / "dark.qss"
-        if stylesheet.exists():
-            self.setStyleSheet(stylesheet.read_text(encoding="utf-8"))
+        self._apply_theme(runtime.settings.theme)
+        QGuiApplication.styleHints().colorSchemeChanged.connect(self._on_system_scheme_changed)
+        self._system_scheme_signal_connected = True
         self._set_open_state(False)
         if runtime.settings.reopen_last_folder and runtime.settings.last_folder:
             QTimer.singleShot(
@@ -443,14 +449,26 @@ class MainWindow(QMainWindow):
         if folder:
             self._open_folder(Path(folder))
 
+    def _apply_theme(self, name: str) -> None:
+        selected_name = (
+            cast(theme.ThemeName, name) if name in theme.THEME_NAMES else theme.DEFAULT_THEME
+        )
+        theme.apply_theme(selected_name)
+        self._theme_name = selected_name
+        self._refresh_icons()
+        if self.view is not None:
+            self._apply_view(self.view)
+
+    def _refresh_icons(self) -> None:
+        self._sync_image_list_button(self.image_list_dock.isVisible())
+
+    def _on_system_scheme_changed(self, *_: object) -> None:
+        if self._theme_name == "system":
+            self._apply_theme("system")
+
     def _sync_image_list_button(self, expanded: bool) -> None:
         self.image_list_button.setIcon(
-            triangle_icon(
-                points_left=not expanded,
-                color=self.image_list_button.palette().color(
-                    self.image_list_button.foregroundRole()
-                ),
-            )
+            triangle_icon(points_left=not expanded, color=QColor(theme.current_colours().text))
         )
         self.image_list_button.setProperty("panelExpanded", expanded)
         self.image_list_button.setToolTip(text("image_list_toggle_tooltip"))
@@ -497,6 +515,7 @@ class MainWindow(QMainWindow):
                         sort_direction=submission.sort_direction,
                         language=submission.language,
                         sound_enabled=submission.sound_enabled,
+                        theme=submission.theme,
                         global_slot_template=submission.global_slot_template,
                         profile_slots=submission.profile_slots,
                         learned_key_labels=submission.learned_key_labels,
@@ -546,6 +565,7 @@ class MainWindow(QMainWindow):
                         )
                         self._show_error(error)
                     return
+                self._apply_theme(submission.theme)
                 set_language(settings.language)
                 self._load_qt_translation(settings.language)
                 self._retranslate()
@@ -768,7 +788,8 @@ class MainWindow(QMainWindow):
             banner_hint = text("slot_view_banner_hint", key=key_label)
             self.slot_view_banner_text.setText(banner_text)
             self.slot_view_banner_hint.setText(banner_hint)
-            self.slot_view_banner_stripe.setStyleSheet(f"background-color: {active_slot.color};")
+            banner_colour = ensure_contrast(active_slot.color, theme.current_colours().panel)
+            self.slot_view_banner_stripe.setStyleSheet(f"background-color: {banner_colour};")
             self.slot_view_banner.setAccessibleName(f"{banner_text}. {banner_hint}")
             self.slot_view_banner.show()
             self.image_view.set_accent_color(active_slot.color)
@@ -914,7 +935,8 @@ class MainWindow(QMainWindow):
             stripe = QFrame()
             stripe.setObjectName("slotStripe")
             stripe.setFixedWidth(6)
-            stripe.setStyleSheet(f"background-color: {slot.color};")
+            stripe_colour = ensure_contrast(slot.color, theme.current_colours().panel)
+            stripe.setStyleSheet(f"background-color: {stripe_colour};")
             row.addWidget(stripe)
             key_label = displayed_key_label(slot.key_position, labels) or "?"
             container.setToolTip(text("slot_view_tile_tooltip", key=key_label))
@@ -1210,7 +1232,8 @@ class MainWindow(QMainWindow):
                 text(message_key, key=key, name=slot.destination_name or ""), 2200
             )
             if was_added and slot.mode is SlotMode.MOVE:
-                self.statusBar().setStyleSheet(f"color: {slot.color};")
+                status_colour = ensure_contrast(slot.color, theme.current_colours().window)
+                self.statusBar().setStyleSheet(f"color: {status_colour};")
                 self._slot_feedback_timer.start(2200)
         elif result.status is UseCaseStatus.BUSY:
             self.statusBar().showMessage(text("busy_slot"), 1200)
@@ -1248,7 +1271,8 @@ class MainWindow(QMainWindow):
             self.statusBar().showMessage(
                 text("removed", key=key, name=slot.destination_name or ""), 2200
             )
-            self.statusBar().setStyleSheet(f"color: {slot.color};")
+            status_colour = ensure_contrast(slot.color, theme.current_colours().window)
+            self.statusBar().setStyleSheet(f"color: {status_colour};")
             self._slot_feedback_timer.start(2200)
         self._finish_slot_action()
 
@@ -1570,6 +1594,11 @@ class MainWindow(QMainWindow):
     @override
     def closeEvent(self, event: QCloseEvent) -> None:
         if self._ready_to_close:
+            if self._system_scheme_signal_connected:
+                QGuiApplication.styleHints().colorSchemeChanged.disconnect(
+                    self._on_system_scheme_changed
+                )
+                self._system_scheme_signal_connected = False
             self.cache.clear()
             self.workers.shutdown()
             event.accept()

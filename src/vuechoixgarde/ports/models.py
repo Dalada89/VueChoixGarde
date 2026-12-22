@@ -85,6 +85,7 @@ class Settings:
     schema_version: int
     language: str
     sound_enabled: bool
+    theme: str
     sort_direction: str
     reopen_last_folder: bool
     last_folder: str | None

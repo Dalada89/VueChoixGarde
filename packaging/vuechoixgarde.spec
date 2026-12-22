@@ -16,7 +16,7 @@ _datas = [
 ]
 _datas.extend(
     (
-        (str(SOURCE / "resources" / "dark.qss"), "vuechoixgarde/resources"),
+        (str(SOURCE / "resources" / "theme.qss"), "vuechoixgarde/resources"),
         (str(SOURCE / "resources" / "sounds" / "added.wav"), "vuechoixgarde/resources/sounds"),
         (str(SOURCE / "resources" / "sounds" / "README.txt"), "vuechoixgarde/resources/sounds"),
         (str(ROOT / "README.md"), "."),
