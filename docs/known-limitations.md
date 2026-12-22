@@ -22,3 +22,4 @@
 - **Trash destination:** `trash` is an ordinary source-folder subdirectory. The app does not use the operating-system recycle bin; users manage that folder manually.
 - **RAW sidecars:** known RAW extensions may be grouped and moved/copied with same-stem supported images, but RAW files are not listed or decoded as images.
 - **Performance:** documented local smoke measurements are informative only and are not a cross-platform performance guarantee.
+- **System theme:** on platforms or Qt builds that do not report the colour scheme the dark variant is used; choose Light explicitly if needed.

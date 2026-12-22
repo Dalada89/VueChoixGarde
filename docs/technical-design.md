@@ -244,12 +244,15 @@ Small, human-readable, written atomically (temporary file in the same directory,
 | `schema_version` | Integer, for migrations |
 | `language` | `de`, `en` or `fr` (FR-085) |
 | `sound_enabled` | FR-057 |
+| `theme` | `system` / `light` / `dark`, default `system` (FR-089) |
 | `sort_direction` | `asc` / `desc` (FR-009) |
 | `reopen_last_folder`, `last_folder` | FR-010 |
 | `global_slot_template` | List of slots `{key_position, destination_name, color, mode}` (FR-031, FR-042) |
 | `learned_key_labels` | Map key position → last observed character (Section 8.1) |
 
 Settings schema version 2 persists each slot mode. Version 1 settings load legacy slots as COPY and append the default `KeyR` → `trash` MOVE slot (`#FF7B7B`) only when `KeyR` and the comparison-normalized name `trash` are free and fewer than 12 slots exist. The migrated settings are saved as version 2, so removing the slot later does not add it again.
+
+Settings schema version 3 adds `theme`. Version 1 and 2 files remain readable (without `theme`); on load they are migrated (`theme = "system"`, the version-1 slot rules above are applied as before) and saved as version 3.
 
 ### 6.3 `state.sqlite3`
 
@@ -377,13 +380,14 @@ Folder renames use direct-child validation with `lstat`, containment checks and 
 
 | Area | Content | Requirements |
 |---|---|---|
-| Top bar | Active profile (folder name, full path as tooltip), open folder, sort direction toggle, refresh, reconcile, settings, help | FR-001, FR-007, FR-009, FR-040, FR-070, FR-086 |
+| Top bar | One row of flat icon buttons (Lucide icons, recolored per theme): open folder (icon and text), refresh, active profile (folder name, full path as tooltip), sort direction button (“A-Z ↓” / “Z-A ↑”), settings button with drop-down menu (Settings…, Reconcile copy register), help, image-panel toggle | FR-001, FR-007, FR-009, FR-040, FR-070, FR-086, FR-090, FR-131 |
 | Center | Image view (scaled, no upscaling); error or empty state in place of the image; subtle boundary cue at list ends | FR-006, FR-020, FR-023, FR-025 |
-| Info line | Filename (elided, full name as tooltip), star if selected anywhere, “12 of 80”, progress bar, selection count | FR-027, FR-028, FR-029, FR-072 |
+| Progress strip | 3 px strip over the full window width directly below the image, accent color on a neutral track, no text; value = image position | FR-028 |
+| Info line | Filename (elided, full name as tooltip), star if selected anywhere, “12 of 80 (15 %)”, selection count | FR-027, FR-028, FR-029, FR-072 |
 | Slot bar | Up to 12 slot tiles in one or two rows, each with key label, destination name, color stripe and a state symbol plus text (none / ready / selected / modified / conflict / faulty) | FR-073, FR-087, NFR-021 |
 | Feedback | Short localized notification with slot color, key and name for “added”, “removed” or “moved”; successful Undo has its own message | FR-056 |
 
-- Styling with a Qt style sheet: background `#2B2B2B`, panels `#383838`, light grey text, one accent color, system sans-serif font, slightly rounded corners (FR-088). All text/background pairs are checked for ≥ 4.5:1 contrast (NFR-022); focus is shown with a visible outline (NFR-023).
+- Theming (FR-088, FR-089): `ui/theme.py` holds two token sets (`DARK`, `LIGHT`: window, panel, text, accent, …). `resources/theme.qss` is a `string.Template` rendered with the active tokens and set on the `QApplication` together with a matching `QPalette` and the Fusion style. “System” resolves through `QStyleHints.colorScheme()` (unknown → dark) and follows `colorSchemeChanged`. Slot colors are adapted for display by `ensure_contrast()` (`ui/style.py`); stored values never change. All text/background pairs of both themes are checked for ≥ 4.5:1 contrast (NFR-022); focus is shown with a visible outline (NFR-023).
 - Slot colors come from a predefined palette of 12 distinguishable colors; a custom color can be picked with `QColorDialog`.
 
 ### 9.2 Dialogs
@@ -402,6 +406,10 @@ UI strings live in simple JSON catalogs (`i18n/de.json`, `en.json`, `fr.json`) w
 ### 9.4 Sound (FR-057)
 
 `QSoundEffect` with a short, quiet bundled WAV file, played after a successful COPY or MOVE action only when enabled. Toggle-off, Undo, conflicts and errors do not play sound. If audio output is unavailable, the failure is logged and otherwise ignored.
+
+### 9.5 Icons (FR-090)
+
+Icons are the Lucide SVG files in `resources/icons/` (ISC licence, pinned lucide-static 1.95.0; licence text shipped as `resources/icons/LICENSE-lucide.txt`). `ui/icons.py: lucide_icon(name, colour, disabled_colour, size)` replaces `currentColor` in the SVG text with the theme color and renders it with `QSvgRenderer` (module `QtSvg`, no Qt image or icon plugins needed) at the device pixel ratio.
 
 ## 10. Logging (FR-091, FR-092)
 
@@ -466,7 +474,7 @@ PyInstaller in **one-folder** mode (not one-file): faster start, fewer false pos
 | Windows x64 | `.zip` with the application folder | Windows runner |
 | macOS arm64 | `.app` in `.zip` | Apple-silicon macOS 14 runner |
 
-QtMultimedia is retained for optional WAV feedback. QtNetwork is bundled only because QtMultimedia imports it; application code never imports or uses it (enforced by Ruff TID251 and an AST test). Qt's TLS plugins and OpenSSL libraries are not shipped. The Linux Multimedia FFmpeg plugin also links to native QtQml/QtQuick libraries and Qt FFmpeg SSL/crypto stubs; a probe without them had no Multimedia backend. These transitive native dependencies remain pending product-owner approval. QtQml/QtQuick Python bindings, QtWebEngine, QtPdf, QtSvg, QtOpenGL and QtSql remain excluded. Release builds scan the bundle: unexplained network modules, TLS components and x265 fail the build.
+QtMultimedia is retained for optional WAV feedback. QtNetwork is bundled only because QtMultimedia imports it; application code never imports or uses it (enforced by Ruff TID251 and an AST test). Qt's TLS plugins and OpenSSL libraries are not shipped. The Linux Multimedia FFmpeg plugin also links to native QtQml/QtQuick libraries and Qt FFmpeg SSL/crypto stubs; a probe without them had no Multimedia backend. These transitive native dependencies remain pending product-owner approval. QtQml/QtQuick Python bindings, QtWebEngine, QtPdf, QtSvgWidgets, QtOpenGL and QtSql remain excluded. Release builds scan the bundle: unexplained network modules, TLS components and x265 fail the build. QtSvg is bundled for the SVG icons (FR-090); QtSvgWidgets stays excluded.
 
 ### 12.3 Unsigned builds
 

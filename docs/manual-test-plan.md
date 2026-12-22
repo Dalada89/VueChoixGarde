@@ -49,8 +49,8 @@ This plan supplements automated unit/integration/UI tests. Complete it on physic
 | 33 | `trash` is an ordinary direct subfolder; the app never sends moved files to the operating-system recycle bin | | | | |
 | 34 | In disposable legacy settings/profile data, eligible R/`trash` migration happens once; occupied key/name or 12 slots prevent insertion | | | | |
 | 35 | Zoom above 100 % with the wheel and `+` / `-`, then return exactly to fit view; repeat after full-resolution loading and verify zoom-out never goes below fit | | | | |
-| 36 | The image-panel button is rightmost; its left-pointing triangle expands and right-pointing triangle collapses; the button state and icon stay in sync when using `F2` | | | | |
-| 37 | At a 1100 px window width, the progress bar occupies 45–65 % of the window width; filename and count are separated by spacing and a vertical divider | | | | |
+| 36 | The image-panel button is rightmost; its icon shows an opening panel when collapsed and a closing panel when expanded; the button state and icon stay in sync when using `F2` | | | | |
+| 37 | A 3 px progress strip spans the full window width directly below the image; the information line reads “n of N (p %)”; no percentage box exists | | | | |
 
 | 38 | Open a ready slot view by tile, context menu and `Ctrl`+slot key; toggle/leave with `Esc` and the same shortcut. On macOS, physical `Cmd` is expected to arrive as `ControlModifier` through Qt's default modifier swap (unless `AA_MacDontSwapCtrlAndMeta` is enabled); this is not verified in this workspace and requires a real Mac run. | | | | |
 | 39 | Verify the banner names the active slot, destination and count, has an accessible name, and stays above the image area; verify the image frame and active tile use the slot color, inactive tiles are dimmed and text remains readable. | | | | |
@@ -58,6 +58,10 @@ This plan supplements automated unit/integration/UI tests. Complete it on physic
 | 41 | In a Move slot view, the active slot key returns the image to source, leaves the view open (including after the last image), and `Ctrl+Z` moves it back to the destination. | | | | |
 | 42 | In a W view, another slot key (for example R) changes no files and shows the localized status message; `Esc` leaves an empty slot view; `F2` and arrows still operate on the active list. | | | | |
 | 43 | With Z, O, 0 or comma assigned to slots, `Ctrl+Z`, `Ctrl+O`, `Ctrl+0` and `Ctrl+,` keep priority over matching slot shortcuts (Undo, open-folder, reset-zoom and settings); those slots remain openable by tile. Meta alone and Control+Meta do not open a slot view. | | | | |
+| 44 | Settings → Appearance: System, Light and Dark switch immediately; dialogs, help, slot bar, image panel and icons stay readable in each variant, including the default slot colors. | | | | |
+| 45 | With System selected, change the operating-system colour scheme while the app runs; the app follows. | | | | |
+| 46 | The reconcile command is reachable from the gear menu, is disabled without an open folder and does not change image files. | | | | |
+| 47 | All icon-only buttons show a tooltip with their key (F5, F1, F2) and are reachable and operable with the keyboard. | | | | |
 
 ## Release-specific checks
 

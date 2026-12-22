@@ -18,11 +18,29 @@ Application settings, profiles, the copy register and logs are stored in the cur
 4. A slot in **Copy** mode adds a byte-identical copy to its direct destination subfolder. A slot in **Move** mode moves the current image and its sidecars there as a group. On first use, enter a valid destination name. Copy-mode slots toggle verified copies off; Move-mode actions are one-shot and remove the image from the source list.
 5. If a managed copy was changed outside the app, removal requires confirmation. Cancel is the default. Files that are not registered as app-managed are treated as conflicts and are not overwritten or deleted.
 
-The image panel starts collapsed. Use the rightmost triangle button in the top bar (left-pointing to expand, right-pointing to collapse) or press `F2` to show or hide it. Zoom with the mouse wheel around the pointer or with `+` / `-` around the image centre; 100 % is the fit view, zoom-out stops there, and double-clicking the image or pressing `Ctrl+0` resets the zoom.
+The image panel starts collapsed. Use the rightmost side-panel button in the top bar or press `F2` to show or hide it. Zoom with the mouse wheel around the pointer or with `+` / `-` around the image centre; 100 % is the fit view, zoom-out stops there, and double-clicking the image or pressing `Ctrl+0` resets the zoom.
 
 Copy mode never changes source images or sidecars. Move mode deliberately changes the source folder: the image and exclusive sidecars leave it; a sidecar shared with another listed image is copied so that image keeps it. `Ctrl+Z` undoes the latest successful move or slot-view removal in the current folder session, in reverse order. The undo stack is cleared when you change folders or close the app; there is no redo. If the original filename is occupied or a moved file is missing from its remembered destination, undo stops without changing files. Changed moved files are still restored with their current contents.
 
 The default **R → trash** destination is an ordinary subfolder of the source folder, not the operating-system recycle bin. The app never moves files to the OS trash; empty or relocate `trash` yourself when desired.
+
+## Appearance and top bar
+
+Under Settings → General → Appearance you can choose **System**, **Light** or **Dark**. System follows the colour scheme of your operating system, also while the app is running; if the system does not report one, the dark variant is used. The change applies immediately after saving.
+
+The top bar is one row of buttons; icon-only buttons show their name and key as a tooltip.
+
+| Button | What it does | Key |
+|---|---|---|
+| Open | Choose the source folder | `Ctrl+O` |
+| Refresh | Rebuilds the image list, for example after files were added to or removed from the folder outside the app; the current image stays current | `F5` |
+| A-Z ↓ / Z-A ↑ | Switches the sort direction | |
+| Gear menu → Settings… | Opens the settings | `Ctrl+,` |
+| Gear menu → Reconcile copy register | Checks whether the copied files still exist in the destination folders and updates the status shown; runs automatically when a folder is opened and never changes image files | |
+| Help | Shows the help and key overview | `F1` |
+| Side-panel button (rightmost) | Shows or hides the image panel | `F2` |
+
+A thin progress strip directly below the image shows your position in the list; the information line shows it as text, for example “12 of 80 (15 %)”.
 
 ## Slots, profiles and templates
 
@@ -57,7 +75,7 @@ Slot actions use physical key positions. The initial captions use US-QWERTY char
 
 ## Settings, language and sound
 
-Settings → General controls the interface language (German, English or French), the optional success sound, the default sort order, and reopening the last source folder. Sound is played after a successful Copy or Move action when enabled, but not after undo, removal, a conflict or an error. Audio-device failures do not interrupt file operations.
+Settings → General controls the interface language (German, English or French), the appearance (System, Light or Dark), the optional success sound, the default sort order, and reopening the last source folder. Sound is played after a successful Copy or Move action when enabled, but not after undo, removal, a conflict or an error. Audio-device failures do not interrupt file operations.
 
 ## Logs and recovery
 
