@@ -32,6 +32,7 @@ def test_failed_last_folder_save_is_logged_and_shown_without_path_leakage(
             runtime.service.save_preferences(
                 reopen_last_folder=True,
                 sort_direction="desc",
+                theme="system",
             )
         assert runtime.service.settings == previous
         log_path = runtime.log_directory / "vuechoixgarde.jsonl"
@@ -54,6 +55,7 @@ def test_unassigned_destination_is_reported_without_moving_files(tmp_path: Path)
         reopen_last_folder=False,
         sort_direction="asc",
         global_slot_template=(Slot("KeyW", "Before", "#4488CC"),),
+        theme="system",
     )
     try:
         runtime.service.open_folder(source)
@@ -83,6 +85,7 @@ def test_move_mode_in_global_template_survives_runtime_restart(tmp_path: Path) -
         reopen_last_folder=False,
         sort_direction="asc",
         global_slot_template=move_slots,
+        theme="system",
     )
     runtime.shutdown()
 
@@ -110,6 +113,7 @@ def test_mode_change_with_registered_copies_is_rejected_before_saving_preference
         reopen_last_folder=False,
         sort_direction="asc",
         global_slot_template=(slot,),
+        theme="system",
     )
     try:
         runtime.service.open_folder(source)
@@ -167,6 +171,7 @@ def test_mode_change_with_registered_copies_is_rejected_before_saving_preference
                 global_slot_template=replacement_template,
                 profile_slots=(Slot("KeyW", "Archive", "#4488CC", requested_mode),),
                 learned_key_labels=settings_before.learned_key_labels,
+                theme="system",
             )
 
         assert caught.value.reason is FolderManagementReason.MODE_CHANGE_BLOCKED

@@ -25,6 +25,7 @@ def _save_rename(runtime, old_name: str, new_name: str, mode: SlotMode = SlotMod
         profile_slots=(Slot("KeyW", new_name, "#4488CC", mode),),
         learned_key_labels=settings.learned_key_labels,
         renames=(FolderRename(old_name, new_name),),
+        theme="system",
     )
 
 
@@ -37,6 +38,7 @@ def test_saved_slot_rename_moves_folder_and_copy_register(tmp_path: Path, source
         reopen_last_folder=False,
         sort_direction="asc",
         global_slot_template=(Slot("KeyW", "Before", "#4488CC"),),
+        theme="system",
     )
     source_guard.seal(allowed_destinations={"Before", "After"})
     try:
@@ -76,6 +78,7 @@ def test_move_slot_rename_preserves_file_and_mode(tmp_path: Path, source_guard) 
         reopen_last_folder=False,
         sort_direction="asc",
         global_slot_template=(Slot("KeyR", "Before", "#FF7B7B", SlotMode.MOVE),),
+        theme="system",
     )
     try:
         runtime.service.open_folder(source)
@@ -115,6 +118,7 @@ def test_occupied_target_rejected_without_changing_slots_or_folders(
         reopen_last_folder=False,
         sort_direction="asc",
         global_slot_template=(Slot("KeyW", "Before", "#4488CC"),),
+        theme="system",
     )
     source_guard.seal(allowed_destinations={"Before", "After"})
     try:
@@ -146,6 +150,7 @@ def test_multi_rename_rolls_back_after_second_physical_rename_raises(
         reopen_last_folder=False,
         sort_direction="asc",
         global_slot_template=original_slots,
+        theme="system",
     )
     source_guard.seal(allowed_destinations={"One", "Two", "First", "Second"})
     try:
@@ -177,6 +182,7 @@ def test_multi_rename_rolls_back_after_second_physical_rename_raises(
                 ),
                 learned_key_labels=settings.learned_key_labels,
                 renames=(FolderRename("One", "First"), FolderRename("Two", "Second")),
+                theme="system",
             )
 
         assert (source / "One").is_dir()
@@ -197,6 +203,7 @@ def test_case_only_rename_and_missing_old_folder(tmp_path: Path, source_guard) -
         reopen_last_folder=False,
         sort_direction="asc",
         global_slot_template=(Slot("KeyW", "Before", "#4488CC"),),
+        theme="system",
     )
     source_guard.seal(allowed_destinations={"Before", "bEFORE", "After"})
     try:
@@ -223,6 +230,7 @@ def test_journaled_rename_without_physical_move_is_rolled_back_on_open(
         reopen_last_folder=False,
         sort_direction="asc",
         global_slot_template=(Slot("KeyW", "Before", "#4488CC"),),
+        theme="system",
     )
     source_guard.seal(allowed_destinations={"Before", "After"})
     runtime.service.open_folder(source)
@@ -261,6 +269,7 @@ def test_interrupted_physical_rename_is_recovered_before_session_use(
         reopen_last_folder=False,
         sort_direction="asc",
         global_slot_template=(Slot("KeyW", "Before", "#4488CC"),),
+        theme="system",
     )
     source_guard.seal(allowed_destinations={"Before", "After"})
     runtime.service.open_folder(source)

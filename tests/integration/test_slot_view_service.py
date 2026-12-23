@@ -117,6 +117,7 @@ def _open_service(root: Path, app_data: Path, slots: tuple[Slot, ...]):
         reopen_last_folder=False,
         sort_direction="asc",
         global_slot_template=slots,
+        theme="system",
     )
     runtime.service.open_folder(root)
     return runtime

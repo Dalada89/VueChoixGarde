@@ -130,6 +130,7 @@ def test_move_slot_with_registered_copy_does_not_show_a_star(qtbot: QtBot, tmp_p
         reopen_last_folder=False,
         sort_direction="asc",
         global_slot_template=slots,
+        theme="system",
     )
 
     try:
@@ -196,6 +197,7 @@ def test_slot_star_updates_after_toggle_on_and_off(qtbot: QtBot, tmp_path: Path)
         reopen_last_folder=False,
         sort_direction="asc",
         global_slot_template=(Slot("KeyW", "Managed", "#aabbcc"),),
+        theme="system",
     )
     window = MainWindow(runtime)
     qtbot.addWidget(window)

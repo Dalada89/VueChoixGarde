@@ -782,6 +782,7 @@ class SessionService:
         sort_direction: str,
         language: str,
         sound_enabled: bool,
+        theme: str,
         global_slot_template: tuple[Slot, ...],
         profile_slots: tuple[Slot, ...] | None,
         learned_key_labels: tuple[tuple[str, str], ...],
@@ -807,6 +808,7 @@ class SessionService:
                     sort_direction=sort_direction,
                     language=language,
                     sound_enabled=sound_enabled,
+                    theme=theme,
                     global_slot_template=global_slot_template,
                     learned_key_labels=learned_key_labels,
                 )
@@ -821,6 +823,7 @@ class SessionService:
             sort_direction=sort_direction,
             language=language,
             sound_enabled=sound_enabled,
+            theme=theme,
             global_slot_template=global_slot_template,
             learned_key_labels=learned_key_labels,
         )
@@ -1326,6 +1329,7 @@ class SessionService:
         learned_key_labels: tuple[tuple[str, str], ...] | None = None,
         language: str | None = None,
         sound_enabled: bool | None = None,
+        theme: str | None = None,
     ) -> Settings:
         """Persist preferences before updating the active in-memory settings/session."""
         if not self.settings_writable:
@@ -1338,6 +1342,7 @@ class SessionService:
             sort_direction=sort_direction,
             language=language,
             sound_enabled=sound_enabled,
+            theme=theme,
             global_slot_template=(
                 global_slot_template
                 if global_slot_template is not None
@@ -1549,6 +1554,7 @@ def _settings_with(
     learned_key_labels: tuple[tuple[str, str], ...] | None = None,
     language: str | None = None,
     sound_enabled: bool | None = None,
+    theme: str | None = None,
 ) -> Settings:
     if language is not None and language not in {"de", "en", "fr"}:
         raise ValueError("language must be de, en, or fr")
@@ -1556,6 +1562,7 @@ def _settings_with(
         settings.schema_version,
         language if language is not None else settings.language,
         sound_enabled if sound_enabled is not None else settings.sound_enabled,
+        theme if theme is not None else settings.theme,
         sort_direction if sort_direction is not None else settings.sort_direction,
         reopen_last_folder if reopen_last_folder is not None else settings.reopen_last_folder,
         last_folder if last_folder is not None else settings.last_folder,

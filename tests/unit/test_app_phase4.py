@@ -24,7 +24,7 @@ from vuechoixgarde.ports.state import StateStore
 
 
 def _settings() -> Settings:
-    return Settings(1, "en", True, "asc", False, None, DEFAULT_SLOTS, ())
+    return Settings(1, "en", True, "system", "asc", False, None, DEFAULT_SLOTS, ())
 
 
 def _record(name: str, *, size: int = 4, digest: str = "abcd", mtime: int = 10) -> CopyRecord:

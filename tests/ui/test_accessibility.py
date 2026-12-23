@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 from PySide6.QtCore import QRect
-from PySide6.QtWidgets import QLabel, QPushButton
+from PySide6.QtWidgets import QLabel, QPushButton, QToolButton
 from pytestqt.qtbot import QtBot
 
 from vuechoixgarde.app.results import SessionSnapshot, SlotState
@@ -28,7 +28,7 @@ def test_main_controls_have_accessible_names(qtbot: QtBot, tmp_path: Path) -> No
     window = MainWindow(create_runtime(tmp_path / "app-data"))
     qtbot.addWidget(window)
 
-    for button in window.findChildren(QPushButton):
+    for button in (*window.findChildren(QPushButton), *window.findChildren(QToolButton)):
         assert button.accessibleName(), button.text()
     for widget in (window.profile_label, window.image_view, window.filename_label):
         assert widget.accessibleName()
@@ -76,7 +76,7 @@ def test_twelve_slots_fit_at_minimum_window_size(
     for code in ("de", "en", "fr"):
         set_language(code)
         window._retranslate()
-        assert window.open_button.text() == text("open_folder")
+        assert window.open_button.text() == text("open_folder_short")
         assert window.open_button.accessibleName() == text("open_folder")
         assert window.profile_label.accessibleName() == text("current_profile")
         assert window.selected_label.accessibleName() == window.selected_label.text()

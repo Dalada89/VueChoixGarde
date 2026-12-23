@@ -30,6 +30,7 @@ def test_profile_save_failure_identifies_settings_already_persisted(
                 global_slot_template=(Slot("KeyW", "Favorite", "#4488CC"),),
                 profile_slots=(Slot("KeyA", "Other", "#CC8844"),),
                 learned_key_labels=(),
+                theme="system",
             )
         assert runtime.service.settings.language == "de"
         assert runtime.service.settings.global_slot_template != previous_template

@@ -1,28 +1,39 @@
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QColor, QIcon, QPainter, QPainterPath, QPixmap
+from functools import lru_cache
+from pathlib import Path
+
+from PySide6.QtCore import QByteArray, Qt
+from PySide6.QtGui import QGuiApplication, QIcon, QPainter, QPixmap
+from PySide6.QtSvg import QSvgRenderer
 
 
-def triangle_icon(points_left: bool, color: QColor, size: int = 16) -> QIcon:
-    pixmap = QPixmap(size, size)
+@lru_cache(maxsize=128)
+def _render_lucide_pixmap(name: str, colour: str, size: int, dpr: float) -> QPixmap:
+    if not name or name in {".", ".."} or "/" in name or "\\" in name:
+        raise FileNotFoundError(f"Unknown Lucide icon: {name}")
+
+    icon_path = Path(__file__).parents[1] / "resources" / "icons" / f"{name}.svg"
+    try:
+        svg_data = icon_path.read_bytes()
+    except FileNotFoundError as error:
+        raise FileNotFoundError(f"Unknown Lucide icon: {name}") from error
+
+    renderer = QSvgRenderer(QByteArray(svg_data.replace(b"currentColor", colour.encode("ascii"))))
+    pixel_size = max(1, round(size * dpr))
+    pixmap = QPixmap(pixel_size, pixel_size)
+    pixmap.setDevicePixelRatio(dpr)
     pixmap.fill(Qt.GlobalColor.transparent)
     painter = QPainter(pixmap)
-    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-    painter.setPen(Qt.PenStyle.NoPen)
-    painter.setBrush(color)
+    try:
+        renderer.render(painter)
+    finally:
+        painter.end()
+    return pixmap
 
-    margin = 2.0
-    far_edge = float(size - 1) - margin
-    middle = (size - 1) / 2
-    path = QPainterPath()
-    if points_left:
-        path.moveTo(margin, middle)
-        path.lineTo(far_edge, margin)
-        path.lineTo(far_edge, far_edge)
-    else:
-        path.moveTo(far_edge, middle)
-        path.lineTo(margin, margin)
-        path.lineTo(margin, far_edge)
-    path.closeSubpath()
-    painter.drawPath(path)
-    painter.end()
-    return QIcon(pixmap)
+
+def lucide_icon(name: str, colour: str, disabled_colour: str, size: int = 20) -> QIcon:
+    screen = QGuiApplication.primaryScreen()
+    dpr = float(screen.devicePixelRatio()) if screen is not None else 1.0
+    icon = QIcon()
+    icon.addPixmap(_render_lucide_pixmap(name, colour, size, dpr), QIcon.Mode.Normal)
+    icon.addPixmap(_render_lucide_pixmap(name, disabled_colour, size, dpr), QIcon.Mode.Disabled)
+    return icon

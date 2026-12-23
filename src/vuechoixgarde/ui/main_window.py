@@ -11,6 +11,7 @@ from PySide6.QtCore import (
     QLibraryInfo,
     QObject,
     QPoint,
+    QSize,
     Qt,
     QTimer,
     QTranslator,
@@ -18,6 +19,7 @@ from PySide6.QtCore import (
 from PySide6.QtGui import (
     QCloseEvent,
     QFontMetrics,
+    QGuiApplication,
     QImage,
     QKeyEvent,
     QKeySequence,
@@ -39,8 +41,8 @@ from PySide6.QtWidgets import (
     QMenu,
     QMessageBox,
     QProgressBar,
-    QPushButton,
     QSizePolicy,
+    QToolButton,
     QVBoxLayout,
     QWidget,
 )
@@ -68,6 +70,7 @@ from vuechoixgarde.core.comparison import comparison_key
 from vuechoixgarde.core.folder_names import FolderNameError, validate_folder_name
 from vuechoixgarde.core.keys import displayed_key_label, update_learned_key_labels
 from vuechoixgarde.core.navigation import NavigationDirection
+from vuechoixgarde.core.progress import progress_percent
 from vuechoixgarde.core.slots import SlotMode
 from vuechoixgarde.core.sorting import sort_names
 from vuechoixgarde.imaging.cache import DecodedImageCache
@@ -76,8 +79,9 @@ from vuechoixgarde.ports.errors import ImageDecodeError, ImageDecodeErrorReason
 from vuechoixgarde.ports.imaging import DecodedImage
 from vuechoixgarde.ports.log import LogEvent, LogLevel
 from vuechoixgarde.ports.models import Settings
+from vuechoixgarde.ui import theme
 from vuechoixgarde.ui.help_dialog import HelpDialog
-from vuechoixgarde.ui.icons import triangle_icon
+from vuechoixgarde.ui.icons import lucide_icon
 from vuechoixgarde.ui.image_list import ImageListPanel
 from vuechoixgarde.ui.image_view import ImageView
 from vuechoixgarde.ui.keyboard import (
@@ -91,15 +95,11 @@ from vuechoixgarde.ui.keyboard import (
 from vuechoixgarde.ui.settings_dialog import SettingsDialog, SettingsSubmission
 from vuechoixgarde.ui.slot_tile import SlotTile
 from vuechoixgarde.ui.sound import SoundPlayer
+from vuechoixgarde.ui.style import ensure_contrast
 from vuechoixgarde.ui.texts import set_language, text
 from vuechoixgarde.ui.workers import WorkerPools
 
 _Result = TypeVar("_Result")
-
-
-# The progress bar takes roughly 55 % of the row.
-_INFO_NAME_STRETCH = 2
-_INFO_PROGRESS_STRETCH = 5
 
 
 _STATE_PRESENTATION = {
@@ -173,6 +173,8 @@ class MainWindow(QMainWindow):
     def __init__(self, runtime: Runtime) -> None:
         super().__init__()
         self.runtime = runtime
+        self._theme_name: theme.ThemeName = theme.DEFAULT_THEME
+        self._system_scheme_signal_connected = False
         set_language(runtime.settings.language)
         self.workers = WorkerPools()
         self.cache = DecodedImageCache(max_entries=5, max_bytes=256 * 1024 * 1024)
@@ -224,9 +226,9 @@ class MainWindow(QMainWindow):
         self.setWindowTitle(text("app_title"))
         self.setMinimumSize(1000, 650)
         self.resize(1100, 760)
-        stylesheet = Path(__file__).parents[1] / "resources" / "dark.qss"
-        if stylesheet.exists():
-            self.setStyleSheet(stylesheet.read_text(encoding="utf-8"))
+        self._apply_theme(runtime.settings.theme)
+        QGuiApplication.styleHints().colorSchemeChanged.connect(self._on_system_scheme_changed)
+        self._system_scheme_signal_connected = True
         self._set_open_state(False)
         if runtime.settings.reopen_last_folder and runtime.settings.last_folder:
             QTimer.singleShot(
@@ -236,38 +238,73 @@ class MainWindow(QMainWindow):
     def _build_ui(self) -> None:
         root = QWidget(self)
         layout = QVBoxLayout(root)
-        layout.setContentsMargins(12, 12, 12, 12)
-        layout.setSpacing(10)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+
+        upper = QWidget()
+        upper_layout = QVBoxLayout(upper)
+        upper_layout.setContentsMargins(12, 12, 12, 10)
+        upper_layout.setSpacing(10)
 
         top = QHBoxLayout()
+        self.open_button = QToolButton()
+        self.open_button.setText(text("open_folder_short"))
+        self.open_button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        self.open_button.clicked.connect(self._choose_folder)
+        top.addWidget(self.open_button)
+        self.refresh_button = QToolButton()
+        self.refresh_button.clicked.connect(lambda: self._run_file(self.runtime.service.refresh))
+        top.addWidget(self.refresh_button)
+
+        separator = QFrame()
+        separator.setObjectName("toolSeparator")
+        separator.setFrameShape(QFrame.Shape.VLine)
+        top.addWidget(separator)
+
         self.profile_label = QLabel(text("empty"))
         self.profile_label.setMinimumWidth(160)
         self.profile_label.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         top.addWidget(self.profile_label, 1)
-        self.open_button = QPushButton(text("open_folder"))
-        self.open_button.clicked.connect(self._choose_folder)
-        top.addWidget(self.open_button)
-        self.sort_button = QPushButton(text("sort_ascending"))
+        self.sort_button = QToolButton()
+        self.sort_button.setText(text("sort_ascending_short"))
         self.sort_button.clicked.connect(self._toggle_sort)
         top.addWidget(self.sort_button)
-        self.refresh_button = QPushButton(text("refresh"))
-        self.refresh_button.clicked.connect(lambda: self._run_file(self.runtime.service.refresh))
-        top.addWidget(self.refresh_button)
-        self.reconcile_button = QPushButton(text("reconcile"))
-        self.reconcile_button.clicked.connect(
+
+        separator = QFrame()
+        separator.setObjectName("toolSeparator")
+        separator.setFrameShape(QFrame.Shape.VLine)
+        top.addWidget(separator)
+
+        self.settings_button = QToolButton()
+        self.settings_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        self.settings_menu = QMenu(self)
+        self.settings_action = self.settings_menu.addAction(text("settings_menu_item"))
+        self.settings_action.triggered.connect(self._open_settings)
+        self.reconcile_action = self.settings_menu.addAction(text("reconcile_menu_item"))
+        self.reconcile_action.triggered.connect(
             lambda: self._run_file(self.runtime.service.reconcile)
         )
-        top.addWidget(self.reconcile_button)
-        self.settings_button = QPushButton(text("settings"))
-        self.settings_button.clicked.connect(self._open_settings)
+        self.settings_button.setMenu(self.settings_menu)
         top.addWidget(self.settings_button)
-        self.help_button = QPushButton(text("help"))
+        self.help_button = QToolButton()
         self.help_button.clicked.connect(self._show_help)
         top.addWidget(self.help_button)
-        self.image_list_button = QPushButton()
+        self.image_list_button = QToolButton()
         self.image_list_button.clicked.connect(self._toggle_image_list)
         top.addWidget(self.image_list_button)
-        layout.addLayout(top)
+
+        for button in (
+            self.open_button,
+            self.refresh_button,
+            self.sort_button,
+            self.settings_button,
+            self.help_button,
+            self.image_list_button,
+        ):
+            button.setIconSize(QSize(20, 20))
+            button.setMinimumHeight(32)
+            button.setAutoRaise(False)
+        upper_layout.addLayout(top)
 
         self.slot_view_banner = QFrame()
         self.slot_view_banner.setObjectName("slotViewBanner")
@@ -291,13 +328,29 @@ class MainWindow(QMainWindow):
         banner_text_layout.addWidget(self.slot_view_banner_hint)
         banner_layout.addLayout(banner_text_layout, 1)
         self.slot_view_banner.hide()
-        layout.addWidget(self.slot_view_banner)
+        upper_layout.addWidget(self.slot_view_banner)
 
         self.image_view = ImageView(text("empty"))
         self.image_view.setAccessibleName(text("image_accessible"))
         self.image_view.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
-        layout.addWidget(self.image_view, 1)
+        upper_layout.addWidget(self.image_view, 1)
 
+        layout.addWidget(upper, 1)
+
+        self.progress = QProgressBar()
+        self.progress.setObjectName("progressStrip")
+        self.progress.setTextVisible(False)
+        self.progress.setFixedHeight(3)
+        self.progress.setAccessibleName(text("progress_accessible"))
+        self.progress.setRange(0, 100)
+        self.progress.setValue(0)
+        self.progress.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        layout.addWidget(self.progress)
+
+        lower = QWidget()
+        lower_layout = QVBoxLayout(lower)
+        lower_layout.setContentsMargins(12, 8, 12, 12)
+        lower_layout.setSpacing(10)
         info = QHBoxLayout()
         info.setSpacing(16)
         self.filename_label = QLabel(text("filename"))
@@ -305,7 +358,7 @@ class MainWindow(QMainWindow):
         self.filename_label.setSizePolicy(
             QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred
         )
-        info.addWidget(self.filename_label, _INFO_NAME_STRETCH)
+        info.addWidget(self.filename_label, 1)
         separator = QFrame()
         separator.setFrameShape(QFrame.Shape.VLine)
         separator.setFrameShadow(QFrame.Shadow.Plain)
@@ -317,15 +370,10 @@ class MainWindow(QMainWindow):
         info.addWidget(self.star_label)
         self.selected_label = QLabel(text("selected_count", count=0))
         info.addWidget(self.selected_label)
-        self.progress_text = QLabel(text("progress", current=0, total=0))
+        self.progress_text = QLabel(text("progress_with_percent", current=0, total=0, percent=0))
+        self.progress_text.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         info.addWidget(self.progress_text)
-        self.progress = QProgressBar()
-        self.progress.setAccessibleName(text("progress_accessible"))
-        self.progress.setRange(0, 100)
-        self.progress.setValue(0)
-        self.progress.setMinimumWidth(240)
-        info.addWidget(self.progress, _INFO_PROGRESS_STRETCH)
-        layout.addLayout(info)
+        lower_layout.addLayout(info)
 
         self.slot_panel = QFrame()
         self.slot_panel.setObjectName("panel")
@@ -333,11 +381,12 @@ class MainWindow(QMainWindow):
         self.slot_layout.setContentsMargins(8, 8, 8, 8)
         self.slot_layout.setHorizontalSpacing(8)
         self.slot_layout.setVerticalSpacing(6)
-        layout.addWidget(self.slot_panel)
+        lower_layout.addWidget(self.slot_panel)
         self.busy_label = QLabel(text("busy"))
         self.busy_label.setObjectName("busyLabel")
         self.busy_label.hide()
-        layout.addWidget(self.busy_label)
+        lower_layout.addWidget(self.busy_label)
+        layout.addWidget(lower)
         self.setCentralWidget(root)
         self.image_list = ImageListPanel(self)
         self.image_list.image_requested.connect(self._navigate_to_image)
@@ -353,19 +402,27 @@ class MainWindow(QMainWindow):
         self._sync_image_list_button(False)
         self.profile_label.setAccessibleName(text("current_profile"))
         self.open_button.setAccessibleName(text("open_folder"))
+        self.open_button.setToolTip(text("open_folder_tooltip"))
         self.sort_button.setAccessibleName(text("sort_ascending"))
+        self.sort_button.setToolTip(text("sort_tooltip_ascending"))
         self.refresh_button.setAccessibleName(text("refresh"))
-        self.reconcile_button.setAccessibleName(text("reconcile"))
+        self.refresh_button.setToolTip(text("refresh_tooltip"))
         self.settings_button.setAccessibleName(text("settings"))
+        self.settings_button.setToolTip(text("settings_menu_tooltip"))
+        self.reconcile_action.setToolTip(text("reconcile_tooltip"))
+        self.reconcile_action.setStatusTip(text("reconcile_tooltip"))
         self.help_button.setAccessibleName(text("help"))
+        self.help_button.setToolTip(text("help_tooltip"))
         self.filename_label.setAccessibleName(text("filename"))
         self.selected_label.setAccessibleName(text("selected_count", count=0))
-        self.progress_text.setAccessibleName(text("progress", current=0, total=0))
+        self.progress_text.setAccessibleName(
+            text("progress_with_percent", current=0, total=0, percent=0)
+        )
 
     def _set_open_state(self, opened: bool) -> None:
         self.sort_button.setEnabled(opened)
         self.refresh_button.setEnabled(opened)
-        self.reconcile_button.setEnabled(opened and self.runtime.register_available)
+        self.reconcile_action.setEnabled(opened and self.runtime.register_available)
 
     def _load_qt_translation(self, language: str) -> None:
         application = QApplication.instance()
@@ -398,32 +455,39 @@ class MainWindow(QMainWindow):
 
     def _retranslate(self) -> None:
         self.setWindowTitle(text("app_title"))
-        self.open_button.setText(text("open_folder"))
+        descending = self.view.snapshot.descending if self.view is not None else False
+        self.open_button.setText(text("open_folder_short"))
         self.sort_button.setText(
-            text(
-                "sort_descending"
-                if self.view and self.view.snapshot.descending
-                else "sort_ascending"
-            )
+            text("sort_descending_short" if descending else "sort_ascending_short")
         )
-        self.refresh_button.setText(text("refresh"))
-        self.reconcile_button.setText(text("reconcile"))
-        self.settings_button.setText(text("settings"))
-        self.help_button.setText(text("help"))
+        self.settings_action.setText(text("settings_menu_item"))
+        self.reconcile_action.setText(text("reconcile_menu_item"))
+        self.open_button.setToolTip(text("open_folder_tooltip"))
+        self.sort_button.setToolTip(
+            text("sort_tooltip_descending" if descending else "sort_tooltip_ascending")
+        )
+        self.refresh_button.setToolTip(text("refresh_tooltip"))
+        self.settings_button.setToolTip(text("settings_menu_tooltip"))
+        self.reconcile_action.setToolTip(text("reconcile_tooltip"))
+        self.reconcile_action.setStatusTip(text("reconcile_tooltip"))
+        self.help_button.setToolTip(text("help_tooltip"))
         self._sync_image_list_button(self.image_list_dock.isVisible())
         self.busy_label.setText(text("busy"))
         self.profile_label.setAccessibleName(text("current_profile"))
         self.open_button.setAccessibleName(text("open_folder"))
-        self.sort_button.setAccessibleName(self.sort_button.text())
+        self.sort_button.setAccessibleName(
+            text("sort_descending" if descending else "sort_ascending")
+        )
         self.refresh_button.setAccessibleName(text("refresh"))
-        self.reconcile_button.setAccessibleName(text("reconcile"))
         self.settings_button.setAccessibleName(text("settings"))
         self.help_button.setAccessibleName(text("help"))
         self.star_label.setAccessibleName(text("selected_accessible"))
         self.image_view.setAccessibleName(text("image_accessible"))
         self.filename_label.setAccessibleName(text("filename"))
         self.selected_label.setAccessibleName(text("selected_count", count=0))
-        self.progress_text.setAccessibleName(text("progress", current=0, total=0))
+        self.progress_text.setAccessibleName(
+            text("progress_with_percent", current=0, total=0, percent=0)
+        )
         self.progress.setAccessibleName(text("progress_accessible"))
         if self.view is not None:
             self._apply_view(self.view)
@@ -434,7 +498,7 @@ class MainWindow(QMainWindow):
             self.filename_label.setText(text("filename"))
             self.filename_label.setToolTip("")
             self.selected_label.setText(text("selected_count", count=0))
-            self.progress_text.setText(text("progress", current=0, total=0))
+            self.progress_text.setText(text("progress_with_percent", current=0, total=0, percent=0))
             self.progress.setValue(0)
             self.star_label.hide()
 
@@ -443,15 +507,32 @@ class MainWindow(QMainWindow):
         if folder:
             self._open_folder(Path(folder))
 
-    def _sync_image_list_button(self, expanded: bool) -> None:
-        self.image_list_button.setIcon(
-            triangle_icon(
-                points_left=not expanded,
-                color=self.image_list_button.palette().color(
-                    self.image_list_button.foregroundRole()
-                ),
-            )
+    def _apply_theme(self, name: str) -> None:
+        selected_name = (
+            cast(theme.ThemeName, name) if name in theme.THEME_NAMES else theme.DEFAULT_THEME
         )
+        theme.apply_theme(selected_name)
+        self._theme_name = selected_name
+        self._refresh_icons()
+        if self.view is not None:
+            self._apply_view(self.view)
+
+    def _refresh_icons(self) -> None:
+        colours = theme.current_colours()
+        self.open_button.setIcon(lucide_icon("folder-open", colours.text, colours.text_dim))
+        self.refresh_button.setIcon(lucide_icon("refresh-cw", colours.text, colours.text_dim))
+        self.settings_button.setIcon(lucide_icon("settings", colours.text, colours.text_dim))
+        self.help_button.setIcon(lucide_icon("circle-help", colours.text, colours.text_dim))
+        self._sync_image_list_button(self.image_list_dock.isVisible())
+
+    def _on_system_scheme_changed(self, *_: object) -> None:
+        if self._theme_name == "system":
+            self._apply_theme("system")
+
+    def _sync_image_list_button(self, expanded: bool) -> None:
+        colours = theme.current_colours()
+        icon_name = "panel-right-close" if expanded else "panel-right-open"
+        self.image_list_button.setIcon(lucide_icon(icon_name, colours.text, colours.text_dim))
         self.image_list_button.setProperty("panelExpanded", expanded)
         self.image_list_button.setToolTip(text("image_list_toggle_tooltip"))
         self.image_list_button.setAccessibleName(text("image_list_toggle_accessible"))
@@ -497,6 +578,7 @@ class MainWindow(QMainWindow):
                         sort_direction=submission.sort_direction,
                         language=submission.language,
                         sound_enabled=submission.sound_enabled,
+                        theme=submission.theme,
                         global_slot_template=submission.global_slot_template,
                         profile_slots=submission.profile_slots,
                         learned_key_labels=submission.learned_key_labels,
@@ -546,6 +628,7 @@ class MainWindow(QMainWindow):
                         )
                         self._show_error(error)
                     return
+                self._apply_theme(submission.theme)
                 set_language(settings.language)
                 self._load_qt_translation(settings.language)
                 self._retranslate()
@@ -768,7 +851,8 @@ class MainWindow(QMainWindow):
             banner_hint = text("slot_view_banner_hint", key=key_label)
             self.slot_view_banner_text.setText(banner_text)
             self.slot_view_banner_hint.setText(banner_hint)
-            self.slot_view_banner_stripe.setStyleSheet(f"background-color: {active_slot.color};")
+            banner_colour = ensure_contrast(active_slot.color, theme.current_colours().panel)
+            self.slot_view_banner_stripe.setStyleSheet(f"background-color: {banner_colour};")
             self.slot_view_banner.setAccessibleName(f"{banner_text}. {banner_hint}")
             self.slot_view_banner.show()
             self.image_view.set_accent_color(active_slot.color)
@@ -790,16 +874,31 @@ class MainWindow(QMainWindow):
         self.profile_label.setText(Path(snapshot.source_path).name or snapshot.source_path)
         self.profile_label.setToolTip(text("source_folder", path=snapshot.source_path))
         self.sort_button.setText(
+            text("sort_descending_short" if snapshot.descending else "sort_ascending_short")
+        )
+        self.sort_button.setAccessibleName(
             text("sort_descending" if snapshot.descending else "sort_ascending")
+        )
+        self.sort_button.setToolTip(
+            text("sort_tooltip_descending" if snapshot.descending else "sort_tooltip_ascending")
         )
         self.sort_button.setEnabled(self.runtime.settings_writable)
         current_name = snapshot.current_name
+        progress_current = snapshot.image_index if current_name is not None else 0
+        self.progress_text.setText(
+            text(
+                "progress_with_percent",
+                current=progress_current,
+                total=snapshot.image_count,
+                percent=progress_percent(progress_current, snapshot.image_count),
+            )
+        )
+        self.progress.setRange(0, max(1, snapshot.image_count))
+        self.progress.setValue(progress_current)
         if current_name is None:
             self.filename_label.setText(text("filename"))
             self.filename_label.setToolTip("")
             self.selected_label.setText(text("selected_count", count=view.selected_image_count))
-            self.progress_text.setText(text("progress", current=0, total=snapshot.image_count))
-            self.progress.setRange(0, 0)
             self.star_label.hide()
             self.image_view.set_image(None)
             self.image_view.set_message(
@@ -813,11 +912,6 @@ class MainWindow(QMainWindow):
             self.filename_label.setText(display_name)
             self.filename_label.setToolTip(current_name)
             self.selected_label.setText(text("selected_count", count=view.selected_image_count))
-            self.progress_text.setText(
-                text("progress", current=snapshot.image_index, total=snapshot.image_count)
-            )
-            self.progress.setRange(0, max(1, snapshot.image_count))
-            self.progress.setValue(snapshot.image_index)
             self.star_label.setVisible(SlotState.SELECTED in view.slot_states)
             self._request_neighborhood(view)
         if snapshot.recovery_pending or snapshot.checking:
@@ -914,7 +1008,8 @@ class MainWindow(QMainWindow):
             stripe = QFrame()
             stripe.setObjectName("slotStripe")
             stripe.setFixedWidth(6)
-            stripe.setStyleSheet(f"background-color: {slot.color};")
+            stripe_colour = ensure_contrast(slot.color, theme.current_colours().panel)
+            stripe.setStyleSheet(f"background-color: {stripe_colour};")
             row.addWidget(stripe)
             key_label = displayed_key_label(slot.key_position, labels) or "?"
             container.setToolTip(text("slot_view_tile_tooltip", key=key_label))
@@ -1210,7 +1305,8 @@ class MainWindow(QMainWindow):
                 text(message_key, key=key, name=slot.destination_name or ""), 2200
             )
             if was_added and slot.mode is SlotMode.MOVE:
-                self.statusBar().setStyleSheet(f"color: {slot.color};")
+                status_colour = ensure_contrast(slot.color, theme.current_colours().window)
+                self.statusBar().setStyleSheet(f"color: {status_colour};")
                 self._slot_feedback_timer.start(2200)
         elif result.status is UseCaseStatus.BUSY:
             self.statusBar().showMessage(text("busy_slot"), 1200)
@@ -1248,7 +1344,8 @@ class MainWindow(QMainWindow):
             self.statusBar().showMessage(
                 text("removed", key=key, name=slot.destination_name or ""), 2200
             )
-            self.statusBar().setStyleSheet(f"color: {slot.color};")
+            status_colour = ensure_contrast(slot.color, theme.current_colours().window)
+            self.statusBar().setStyleSheet(f"color: {status_colour};")
             self._slot_feedback_timer.start(2200)
         self._finish_slot_action()
 
@@ -1570,6 +1667,11 @@ class MainWindow(QMainWindow):
     @override
     def closeEvent(self, event: QCloseEvent) -> None:
         if self._ready_to_close:
+            if self._system_scheme_signal_connected:
+                QGuiApplication.styleHints().colorSchemeChanged.disconnect(
+                    self._on_system_scheme_changed
+                )
+                self._system_scheme_signal_connected = False
             self.cache.clear()
             self.workers.shutdown()
             event.accept()

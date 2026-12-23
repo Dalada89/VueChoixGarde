@@ -39,6 +39,7 @@ def slot_view_window(
             Slot("KeyR", "Moved", "#CC88AA", SlotMode.MOVE),
             Slot("KeyZ", "Undo", "#88BB66", SlotMode.COPY),
         ),
+        theme="system",
     )
     window = MainWindow(runtime)
 
@@ -211,7 +212,9 @@ def test_clicking_slot_tile_opens_slot_view_with_core_progress(
         timeout=5000,
     )
 
-    assert window.progress_text.text() == text("progress", current=1, total=2)
+    assert window.progress_text.text() == text(
+        "progress_with_percent", current=1, total=2, percent=50
+    )
 
 
 def test_clicking_active_slot_tile_leaves_slot_view(
@@ -300,7 +303,9 @@ def test_slot_view_progress_and_selected_count_follow_active_images(
 
     assert window.progress.maximum() == 2
     assert window.progress.value() == 1
-    assert window.progress_text.text() == text("progress", current=1, total=2)
+    assert window.progress_text.text() == text(
+        "progress_with_percent", current=1, total=2, percent=50
+    )
     qtbot.waitUntil(
         lambda: window.selected_label.text() == text("selected_count", count=2),
         timeout=5000,
@@ -314,7 +319,9 @@ def test_slot_view_progress_and_selected_count_follow_active_images(
     )
 
     assert window.progress.value() == 2
-    assert window.progress_text.text() == text("progress", current=2, total=2)
+    assert window.progress_text.text() == text(
+        "progress_with_percent", current=2, total=2, percent=100
+    )
     assert window.filename_label.toolTip() == "IMG_2.png"
 
 
@@ -407,15 +414,21 @@ def test_slot_view_does_not_add_top_toolbar_widgets(
     assert central_widget is not None
     root_layout = central_widget.layout()
     assert root_layout is not None
-    toolbar_item = root_layout.itemAt(0)
+    upper_item = root_layout.itemAt(0)
+    assert upper_item is not None
+    upper = upper_item.widget()
+    assert upper is not None
+    upper_layout = upper.layout()
+    assert upper_layout is not None
+    toolbar_item = upper_layout.itemAt(0)
     assert toolbar_item is not None
     top_toolbar = toolbar_item.layout()
     assert top_toolbar is not None
-    assert top_toolbar.count() == 8
+    assert top_toolbar.count() == 9
 
     _enter_slot_view(qtbot, window)
 
-    assert top_toolbar.count() == 8
+    assert top_toolbar.count() == 9
 
 
 @pytest.mark.parametrize(

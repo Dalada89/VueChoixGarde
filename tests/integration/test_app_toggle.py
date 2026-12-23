@@ -29,6 +29,7 @@ def _open_move_runtime(tmp_path: Path, source: Path):
         reopen_last_folder=False,
         sort_direction="asc",
         global_slot_template=(Slot("KeyR", "trash", "#FF7B7B", SlotMode.MOVE),),
+        theme="system",
     )
     runtime.service.open_folder(source)
     return runtime

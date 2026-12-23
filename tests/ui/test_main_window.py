@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (
     QDockWidget,
     QLineEdit,
     QMessageBox,
+    QProgressBar,
 )
 from pytestqt.qtbot import QtBot
 
@@ -93,6 +94,7 @@ def _open_slot_view(
         reopen_last_folder=False,
         sort_direction="asc",
         global_slot_template=(Slot("KeyW", "Sorted", "#FF7B7B", mode),),
+        theme="system",
     )
     window = MainWindow(runtime)
     qtbot.addWidget(window)
@@ -277,7 +279,7 @@ def test_main_window_opens_displays_navigates_and_shuts_down(qtbot: QtBot, tmp_p
     qtbot.waitUntil(lambda: window.view is not None, timeout=5000)
     qtbot.waitUntil(lambda: window.image_view.image is not None, timeout=5000)
     assert window.filename_label.toolTip() == "IMG_1.png"
-    assert window.progress_text.text() == "1 of 2"
+    assert window.progress_text.text() == "1 of 2 (50%)"
     window.open_button.setFocus()
     qtbot.waitUntil(window.open_button.hasFocus)
 
@@ -411,7 +413,7 @@ def test_broken_image_remains_navigable_and_shows_decode_error(
         timeout=5000,
     )
     assert window.filename_label.toolTip() == "broken.jpg"
-    assert window.progress_text.text() == "1 of 1"
+    assert window.progress_text.text() == "1 of 1 (100%)"
     window.close()
     qtbot.waitUntil(lambda: not window.isVisible(), timeout=5000)
 
@@ -572,31 +574,37 @@ def test_close_waits_for_in_flight_file_operation(qtbot: QtBot, tmp_path: Path) 
     assert runtime.service.session is None
 
 
-def test_progress_bar_is_wide_and_last_in_the_information_row(qtbot: QtBot, tmp_path: Path) -> None:
+def test_progress_strip_spans_window_width_below_image(qtbot: QtBot, tmp_path: Path) -> None:
     window = _open_two_image_window(qtbot, tmp_path)
     window.resize(1100, 760)
     window.show()
     QApplication.processEvents()
 
-    assert window.progress.width() >= 0.45 * window.width()
-    assert window.progress.width() <= 0.65 * window.width()
-    label_after_filename = next(
-        label for label in (window.star_label, window.selected_label) if label.isVisible()
-    )
-    assert window.filename_label.geometry().right() + 12 <= label_after_filename.geometry().left()
-    assert window.progress_text.geometry().right() < window.progress.geometry().left()
-    visible_labels = (
-        window.filename_label,
-        window.star_label,
-        window.selected_label,
-        window.progress_text,
-    )
-    assert window.progress.geometry().left() > max(
-        label.geometry().left() for label in visible_labels if label.isVisible()
-    )
-    assert window.progress.geometry().right() > max(
-        label.geometry().right() for label in visible_labels if label.isVisible()
-    )
+    central_widget = window.centralWidget()
+    assert central_widget is not None
+    root_layout = central_widget.layout()
+    assert root_layout is not None
+    assert window.progress.objectName() == "progressStrip"
+    assert window.progress.height() == 3
+    assert window.progress.width() == central_widget.width()
+    image_top_left = window.image_view.mapTo(central_widget, QPoint(0, 0))
+    assert window.progress.geometry().top() >= image_top_left.y() + window.image_view.height()
+    assert window.progress_text.geometry().left() > window.selected_label.geometry().right()
+
+    lower_item = root_layout.itemAt(2)
+    assert lower_item is not None
+    lower = lower_item.widget()
+    assert lower is not None
+    lower_layout = lower.layout()
+    assert lower_layout is not None
+    info_item = lower_layout.itemAt(0)
+    assert info_item is not None
+    info_layout = info_item.layout()
+    assert info_layout is not None
+    for index in range(info_layout.count()):
+        row_item = info_layout.itemAt(index)
+        assert row_item is not None
+        assert not isinstance(row_item.widget(), QProgressBar)
 
     window.close()
     qtbot.waitUntil(lambda: not window.isVisible(), timeout=5000)
@@ -694,6 +702,7 @@ def test_ctrl_z_restores_move_and_updates_ui_without_playing_sound(
         sort_direction="asc",
         sound_enabled=True,
         global_slot_template=(Slot("KeyZ", "trash", "#FF7B7B", SlotMode.MOVE),),
+        theme="system",
     )
     window = MainWindow(runtime)
     qtbot.addWidget(window)
@@ -732,7 +741,7 @@ def test_ctrl_z_restores_move_and_updates_ui_without_playing_sound(
     assert view is not None
     assert view.snapshot.image_index == 1
     assert view.snapshot.image_count == 2
-    assert window.progress_text.text() == "1 of 2"
+    assert window.progress_text.text() == "1 of 2 (50%)"
     assert window.filename_label.toolTip() == "IMG_1.png"
     assert window.image_list.image_model.rowCount() == 2
     assert (source / "IMG_1.png").exists()
@@ -759,6 +768,7 @@ def test_ctrl_z_conflict_shows_error_and_preserves_both_files(
         reopen_last_folder=False,
         sort_direction="asc",
         global_slot_template=(Slot("KeyZ", "trash", "#FF7B7B", SlotMode.MOVE),),
+        theme="system",
     )
     window = MainWindow(runtime)
     qtbot.addWidget(window)
@@ -810,10 +820,10 @@ def test_ctrl_z_conflict_shows_error_and_preserves_both_files(
             "IMG_2.png",
             ("IMG_1.png", "IMG_3.png"),
             "IMG_3.png",
-            "2 of 2",
+            "2 of 2 (100%)",
         ),
-        (("IMG_1.png", "IMG_2.png"), "IMG_2.png", ("IMG_1.png",), "IMG_1.png", "1 of 1"),
-        (("IMG_1.png",), "IMG_1.png", (), None, "0 of 0"),
+        (("IMG_1.png", "IMG_2.png"), "IMG_2.png", ("IMG_1.png",), "IMG_1.png", "1 of 1 (100%)"),
+        (("IMG_1.png",), "IMG_1.png", (), None, "0 of 0 (0%)"),
     ),
 )
 def test_move_slot_removes_image_and_refreshes_session_ui(
@@ -837,6 +847,7 @@ def test_move_slot_removes_image_and_refreshes_session_ui(
         sort_direction="asc",
         sound_enabled=True,
         global_slot_template=(Slot("KeyW", "trash", "#FF7B7B", SlotMode.MOVE),),
+        theme="system",
     )
     window = MainWindow(runtime)
     qtbot.addWidget(window)

@@ -38,6 +38,7 @@ def test_conflict_result_names_foreign_destination_file(qtbot: QtBot, tmp_path: 
         reopen_last_folder=False,
         sort_direction="asc",
         global_slot_template=(Slot("KeyW", "Sorted", "#4488CC"),),
+        theme="system",
     )
     window = MainWindow(runtime)
     qtbot.addWidget(window)
@@ -83,6 +84,7 @@ def test_blocked_mode_change_keeps_settings_dialog_open_and_names_folder(
         reopen_last_folder=False,
         sort_direction="asc",
         global_slot_template=(slot,),
+        theme="system",
     )
     try:
         runtime.service.open_folder(source)

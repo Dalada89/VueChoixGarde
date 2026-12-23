@@ -1,7 +1,7 @@
 # Product Requirements — VueChoixGarde
 
 **Document type:** Software Requirements Specification (SRS)  
-**Version:** 0.9 (draft for Version 1 of the product)  
+**Version:** 0.10 (draft for Version 1 of the product)  
 **Product:** VueChoixGarde — a local desktop application for quickly reviewing images and sorting them into destination folders  
 **Target platforms:** Linux, Windows and macOS  
 
@@ -108,12 +108,12 @@ Each destination is represented by a slot with its own key and a mode. In the de
   All other files are silently ignored: they do not appear in the image list and do not count towards progress. The file content is not used to determine the format.
 - **FR-005 — Ignored entries (MUST):** Hidden files (name starting with `.` or marked hidden by the operating system), folders and symbolic links/shortcuts whose target lies outside the source folder MUST be ignored.
 - **FR-006 — Empty image list (MUST):** If the image list is empty, the application MUST show a clear empty state, and navigation and slot actions MUST be disabled.
-- **FR-007 — Static image list and refresh (MUST):** The image list is built when the folder is opened. It MUST NOT change automatically while the folder is open. A manual refresh command (key `F5` and a visible control) MUST rebuild the image list; the current image MUST remain current if it still exists, otherwise the nearest following image becomes current. Moves and undo update the image list immediately without a refresh (FR-123, FR-124).
+- **FR-007 — Static image list and refresh (MUST):** The image list is built when the folder is opened. It MUST NOT change automatically while the folder is open. A manual refresh command (key `F5` and a visible control, an icon button in the top bar whose tooltip names the command and its key) MUST rebuild the image list; the current image MUST remain current if it still exists, otherwise the nearest following image becomes current. Moves and undo update the image list immediately without a refresh (FR-123, FR-124).
 - **FR-008 — Sorting (MUST):** The image list MUST be sorted by filename:
   - case-insensitive,
   - with natural number ordering (`IMG_2` before `IMG_10`),
   - deterministic: names that compare equal are ordered by their exact character sequence.
-- **FR-009 — Sort direction (MUST):** A visible control MUST switch between ascending and descending order. After switching, the current image MUST remain current and its position in the progress display MUST be updated. The last chosen direction is a global setting (FR-060).
+- **FR-009 — Sort direction (MUST):** A visible control in the top bar that shows the current direction as text (“A-Z ↓” ascending, “Z-A ↑” descending) MUST switch between ascending and descending order. After switching, the current image MUST remain current and its position in the progress display MUST be updated. The last chosen direction is a global setting (FR-060).
 - **FR-010 — Last folder (SHOULD):** Users SHOULD be able to enable a setting that reopens the last source folder on start.
 
 ### 5.2 Image Display and Navigation
@@ -126,7 +126,7 @@ Each destination is represented by a slot with its own key and a mode. In the de
 - **FR-025 — List boundaries (MUST):** Navigation MUST stop at the first and last image; it does not wrap around. A subtle visual cue MUST indicate that the boundary has been reached.
 - **FR-026 — Key repeat during navigation (MUST):** Holding an arrow key MUST continue navigating (keyboard auto-repeat). Images that are skipped quickly MUST NOT be loaded or decoded for display; only the image on which the user comes to rest is displayed (NFR-015).
 - **FR-027 — Filename (MUST):** The full filename of the current image MUST be visible. Long names MAY be shortened visually but the full name MUST be available (e.g. as tooltip).
-- **FR-028 — Progress (MUST):** The application MUST show the position of the current image and the total number of images of the active image list (e.g. “12 of 80”) as text and as a progress bar. The progress bar reflects the position only: navigating backwards moves it backwards; it advances by one step per image of the active image list.
+- **FR-028 — Progress (MUST):** The application MUST show the position of the current image and the total number of images of the active image list (e.g. “12 of 80”) as text with a percentage (e.g. “12 of 80 (15 %)”) in the information line and as a thin progress strip (about 3 px high) spanning the full window width directly below the image area. The strip contains no text. The percentage is rounded, is at least 1 % as soon as an image is shown, is 100 % only on the last image and 0 % when there is no current image. The progress strip reflects the position only: navigating backwards moves it backwards; it advances by one step per image of the active image list.
 - **FR-029 — Selection count (SHOULD):** The application SHOULD show how many images of the image list are selected in at least one destination. In the slot view it shows the number of images of the slot view (FR-152).
 - **FR-030 — Navigation has no side effects (MUST):** Navigating MUST NOT trigger any file operation.
 
@@ -180,7 +180,7 @@ Each destination is represented by a slot with its own key and a mode. In the de
 
 ### 5.5 Settings and Application Data
 
-- **FR-060 — Global settings (MUST):** The following MUST be stored as global settings and persist across restarts: user interface language, sound on/off, sort direction, reopen last folder (FR-010), global slot template, learned slot key labels (FR-081).
+- **FR-060 — Global settings (MUST):** The following MUST be stored as global settings and persist across restarts: user interface language, theme (FR-089), sound on/off, sort direction, reopen last folder (FR-010), global slot template, learned slot key labels (FR-081).
 - **FR-061 — Profiles and copy register (MUST):** Destination profiles and the copy register MUST persist across restarts. They MUST be stored only in the application data, never in the source or destination folders.
 - **FR-062 — First start (MUST):** If no application data exists, the application MUST create it with default values without asking.
 - **FR-063 — Damaged application data (MUST):** If application data exists but cannot be read, the application MUST NOT overwrite or delete it. It MUST report the problem and offer to continue with default values; the damaged data MUST then be kept under a different name. As long as the copy register is unavailable, no toggle off MUST be possible (all same-name destination files are treated as conflict files).
@@ -188,7 +188,7 @@ Each destination is represented by a slot with its own key and a mode. In the de
 
 ### 5.6 Selection Status and Reconciliation
 
-- **FR-070 — Reconciliation (MUST):** Reconciliation MUST run automatically when a source folder is opened and MUST be available as a manual command. It MUST:
+- **FR-070 — Reconciliation (MUST):** Reconciliation MUST run automatically when a source folder is opened and MUST be available as a manual command (an entry of the drop-down menu of the settings button in the top bar, enabled only while a folder is open and the copy register is available). It MUST:
   - remove copy register entries whose file no longer exists,
   - mark modified managed copies as such,
   - leave all files in the source and destination folders untouched.
@@ -212,12 +212,14 @@ Each destination is represented by a slot with its own key and a mode. In the de
 ### 5.8 User Interface, Help and Language
 
 - **FR-085 — Language (MUST):** The user interface MUST be available in German, English and French and the language MUST be selectable in the settings. On first start the operating system language MUST be used if it is one of these, otherwise English.
-- **FR-086 — Help and shortcut overview (MUST):** `F1` and a visible control MUST open a help view that lists all application keys and the current slot keys with their destination names and colors, and briefly explains the toggle behavior, the difference between Copy and Move slots, how to undo a move or a slot-view removal with `Ctrl+Z` and its limits (current session only), the slot view (opening with a click, the context menu or `Ctrl+<slot key>`, leaving with `Esc`, removing images with the slot key, returning images from Move slots), the zoom controls, and that source files are changed only by moves of Move slots.
+- **FR-086 — Help and shortcut overview (MUST):** `F1` and a visible icon button in the top bar MUST open a help view that lists all application keys and the current slot keys with their destination names and colors, and briefly explains the toggle behavior, the difference between Copy and Move slots, how to undo a move or a slot-view removal with `Ctrl+Z` and its limits (current session only), the slot view (opening with a click, the context menu or `Ctrl+<slot key>`, leaving with `Esc`, removing images with the slot key, returning images from Move slots), the zoom controls, and that source files are changed only by moves of Move slots.
 - **FR-087 — Slot bar (MUST):** All slots of the active profile MUST be visible during review in a compact bar outside the central image area, each with key, destination name, color and state (FR-073). With up to 12 slots no slot may be hidden. Each slot tile MUST be clickable with the left mouse button to open or leave its slot view and MUST offer a context menu on the right mouse button (FR-151); in the slot view the tiles of inactive slots are dimmed (FR-153).
-- **FR-088 — Appearance (SHOULD):** The interface SHOULD use a modern, flat dark design:
-  - dark grey background around the image (approx. `#2B2B2B`), slightly lighter panels (approx. `#383838`), light grey text,
-  - a single accent color for controls; slot colors are used only for slot-related elements,
+- **FR-088 — Appearance (SHOULD):** The interface SHOULD use a modern, flat design in a dark and a light variant:
+  - dark variant: dark grey background around the image (approx. `#2B2B2B`), slightly lighter panels (approx. `#383838`), light grey text; light variant: light grey background (approx. `#ECECEC`), white panels, dark grey text,
+  - a single accent color for controls; slot colors are used only for slot-related elements and are, where necessary, lightened or darkened for display so that NFR-022 holds in both variants; the stored slot colors are never changed,
   - the operating system's standard sans-serif font, slightly rounded corners, no decorative effects that distract from the image.
+- **FR-089 — Theme selection (MUST):** The settings MUST offer the choices “System”, “Light” and “Dark”. The default is “System”: the variant of the operating system is used and, while “System” is selected, follows its changes at runtime; if the operating system does not report a variant, the dark variant is used. A change takes effect immediately after saving the settings, without a restart.
+- **FR-090 — Top bar (MUST):** The top bar MUST be a single compact row. From left to right: the button “Open” (icon and text), the refresh icon button (FR-007), the active profile (FR-040), the sort direction button (FR-009), the settings button with a drop-down menu containing “Settings…” and “Reconcile copy register” (FR-070), the help icon button (FR-086) and, as last element, the image-panel button (FR-131). Icon-only buttons MUST have a tooltip with the command name and, where one exists, its key, and an accessible name. Icons MUST be open-source icons recolored to the active theme; they MUST NOT convey state by color alone (NFR-021).
 
 ### 5.9 Errors and Logging
 
@@ -267,7 +269,7 @@ Each destination is represented by a slot with its own key and a mode. In the de
 ### 5.12 Image Panel
 
 - **FR-130 — Image panel (MUST):** The main window MUST offer an image panel on its right side that lists the filenames of all images of the active image list in the current sort direction. The current image MUST be highlighted and scrolled into view. The panel shows no thumbnails. It MUST remain usable with 10,000 images (NFR-011) and MUST be updated after refresh, sort direction change, toggle, move and undo.
-- **FR-131 — Show and hide (MUST):** The image panel MUST be collapsible and expandable with a visible control and with the key `F2`. The control is the last (rightmost) element of the top bar; its icon is a triangle pointing left while the panel is collapsed and pointing right while it is expanded. After each start of the application it MUST be collapsed. Its state is not stored.
+- **FR-131 — Show and hide (MUST):** The image panel MUST be collapsible and expandable with a visible control and with the key `F2`. The control is the last (rightmost) element of the top bar; its icon is a side-panel symbol that shows an opening panel while the panel is collapsed and a closing panel while it is expanded. After each start of the application it MUST be collapsed. Its state is not stored.
 - **FR-132 — Jump to image (MUST):** Clicking an entry MUST make that image the current image. This triggers no file operation (FR-030).
 - **FR-133 — Keyboard focus (MUST):** The image panel MUST NOT take over keyboard focus by clicking; arrow keys, slot keys and all other keys keep acting on the main view (FR-080, FR-084).
 - **FR-134 — Selection stars (SHOULD):** For every image, the image panel SHOULD show up to three stars, each in the color of a slot whose destination folder contains a verified managed copy of the image (Copy slots, FR-072). If the image is selected in more than three slots, exactly three stars are shown (the first three in slot order), followed by an ellipsis indicator of three dots (`…`) to show that more selections exist. The slot names MUST be available as text (e.g. tooltip, NFR-021). Moved images are no longer listed (FR-123). The stars always refer to all Copy slots, also in the slot view.
@@ -327,7 +329,7 @@ The following values are targets. They are verified on the developer's own compu
 
 - **NFR-020 — Learnability (design goal):** The basic workflow (open folder, navigate, toggle slot) should be understandable without documentation, using the help view (FR-086). This is not formally tested.
 - **NFR-021 — Not color alone (MUST):** Slot identity, selection status, slot states and slot modes MUST be recognizable without color perception (key, name, symbol or text in addition to color). This includes the stars in the image panel (FR-134) and the dark red default color of the slot `R`. It also includes the banner and the active slot tile of the slot view (FR-153).
-- **NFR-022 — Legibility (MUST):** Text MUST have a contrast ratio of at least 4.5:1 against its background, including slot colors used as text or markers on the dark slot panel, such as the red of the default slot `R`. Inactive, dimmed elements (FR-153) and disabled controls are exempt.
+- **NFR-022 — Legibility (MUST):** Text MUST have a contrast ratio of at least 4.5:1 against its background, including slot colors used as text or markers on the slot panel of the active theme (FR-088), such as the red of the default slot `R`. Inactive, dimmed elements (FR-153) and disabled controls are exempt.
 - **NFR-023 — Focus (MUST):** The element with keyboard focus MUST be visibly marked.
 
 ### 6.4 Maintainability and Quality
@@ -350,7 +352,7 @@ V1 is accepted when all of the following pass on Linux, Windows and macOS:
 
 1. Only files on the fixed format list appear in the image list; other files, hidden files, subfolders and symbolic links pointing outside are ignored (FR-003–FR-005). HEIC/HEIF files are always listed; where they cannot be decoded, an error is shown instead of the image (FR-004, FR-023).
 2. Sorting is case-insensitive and natural (`IMG_2` before `IMG_10`); switching direction keeps the current image and updates progress (FR-008, FR-009).
-3. `→` shows the next and `←` the previous image; navigation stops at both ends; the progress bar follows the position (FR-024, FR-025, FR-028).
+3. `→` shows the next and `←` the previous image; navigation stops at both ends; the progress strip follows the position (FR-024, FR-025, FR-028).
 4. Images are displayed according to their EXIF orientation; unreadable images show an error, can be skipped and can still be toggled in a slot (FR-021, FR-023).
 5. An unnamed slot asks for a name; cancelling creates neither folder nor copy (FR-035).
 6. `Best` and `best` are treated as the same destination folder; invalid names are rejected (FR-033, FR-034, FR-036).
@@ -380,10 +382,13 @@ V1 is accepted when all of the following pass on Linux, Windows and macOS:
 30. Zoom works with mouse wheel (around the pointer) and with `+` / `-` (around the center), between 100 % and 800 %; drag pans; double click and `Ctrl+0` reset; any image change resets; a slot assigned to `+` or `-` wins over zoom; zooming out after a higher-resolution replacement returns exactly to 100 %; zoom is never stored (FR-140–FR-146).
 31. Skipping many images quickly displays the image on which the user rests within the time of NFR-010 without loading the skipped images (FR-026, NFR-015).
 32. A left click on a slot tile, `Ctrl`+slot key and the context menu open the slot view; `Esc`, a click on the active tile, `Ctrl`+slot key and the context menu leave it; the main image is current again afterwards (FR-151).
-33. In the slot view progress, counter, image panel and image names refer only to the slot's images, the progress bar advances by 1/n per image, the stars still show all Copy slots (FR-152).
+33. In the slot view progress, counter, image panel and image names refer only to the slot's images, the progress strip advances by 1/n per image, the stars still show all Copy slots (FR-152).
 34. The slot view is recognisable by banner, frame and dimmed tiles without a tinted window background; no control was added to the top bar (FR-153).
 35. The slot key of the active Copy slot removes the verified copy (confirmation for modified copies), the slot key of the active Move slot moves the image and its sidecar files back, nothing changes on a conflict, keys of other slots do nothing (FR-154–FR-157).
 36. `Ctrl+Z` works in the slot view and the list is updated; a removal from a Copy or Move slot made in the slot view is undone by `Ctrl+Z` and the restored image is current again; the removal of a modified copy is not undoable (FR-124, FR-155, FR-156).
+37. The settings offer System, Light and Dark; Light and Dark change all windows and icons immediately; System follows the operating system (FR-088, FR-089).
+38. The top bar is a single row as specified in FR-090; the reconcile command is reachable from the drop-down menu of the settings button only; icon buttons have tooltips with their keys.
+39. A thin full-width progress strip sits directly below the image; the information line shows “12 of 80 (15 %)” (FR-028).
 
 ## 8. Test Requirements
 
@@ -391,6 +396,7 @@ V1 is accepted when all of the following pass on Linux, Windows and macOS:
 - **Integration tests with temporary folders:** byte-identical copying including EXIF camera, capture date and GPS fields; safe copy procedure with simulated failures; toggle off; shared sidecar copies; conflict protection with case variants; symbolic links pointing outside; externally deleted or modified copies; reconciliation without file changes; damaged and missing application data; renaming destination folders including occupied names, simulated failures, rollback of several renames and an interrupted rename; deleting destination folders in every case of FR-102, including an entry appearing between check and deletion; source folder unchanged after every test (checked by content hashes).
 - **Additional tests (version 0.8):** slot mode in the profile model and its persistence, default profile with five slots, automatic addition of `R` / `trash` to old templates and profiles (key taken, name taken, 12 slots), mode change rejection, move with simulated failures and rollback, shared sidecar files, conflict protection, undo (occupied name, missing file, order, session limit), protection of moved files in destination folder deletion, image panel (focus, 10,000 entries, stars, dots for more than three selections, `F2`), zoom logic (limits, anchor point, reset, slot precedence of `+` / `-`, loading full resolution), fast navigation with an artificially slow decoder (only the resting image is decoded, no status queries during navigation), contrast of all default slot colors including the red of `R` against the slot panel.
 - **Additional tests (version 0.9):** slot-view lists for Copy and Move slots (also after restart), empty and faulty destinations, switching between slot views, restoring the main image, navigation/progress/counter/stars in the slot view, removal from Copy slots incl. modified copy confirmation, return from Move slots incl. occupied name, missing file, changed file, shared sidecars, sidecar already in source, undo of removals from Copy and Move slots (order with ordinary move undo entries, conflicts, modified copy not undoable), `Ctrl+<slot key>` precedence of `Ctrl+Z/O/0/,`, zoom return to 100 % after full-resolution replacement, rightmost image-panel control with direction icons, wide progress bar.
+- **Additional tests (version 0.10):** contrast of all theme color pairs and of adapted slot colors in both themes, theme setting persistence and migration of settings schema 1 and 2 to 3, theme switching at runtime, icon recoloring, top-bar structure and tooltips, progress percentage rules and progress strip geometry.
 - **Manual tests per platform:** keyboard layouts (at least QWERTY, QWERTZ, AZERTY), `Ctrl+<slot key>` on all platforms (macOS: Cmd), key repeat, focus in text fields, all formats including HEIC where supported, EXIF orientation, sound, languages, help view, appearance.
 - Automated tests MUST use generated or bundled test images, never the user's personal images.
 
@@ -411,3 +417,4 @@ There are currently no open decisions.
 | 0.7 | 2026-10-21 | Destination folder management (Section 5.10): renaming a slot's destination name renames the folder physically and updates the copy register; occupied names abort with an error (FR-100, FR-101). Explicit deletion of a destination folder after confirmation with “Cancel” preselected, only if it is empty or contains only verified managed copies; with foreign entries the folder is kept, the stored information is removed and a warning is shown (FR-102–FR-104). Glossary term *foreign entry*; FR-032, FR-037, FR-039, NFR-001, NFR-003, acceptance criteria 21–24 and test requirements adjusted. |
 | 0.8 | 2026-10-22 | Slot mode Copy/Move per slot and fifth default slot `R` / `trash` (Move, bright red) (FR-031, FR-120–FR-127, Section 5.11); undo of moves with `Ctrl+Z` for the session (FR-124); moved files protected and treated as foreign entries (FR-125, glossary, FR-102); image panel with jump, `F2`, selection stars (Section 5.12); zoom with wheel and `+` / `-` (Section 5.13); fast navigation without loading skipped images (FR-026, NFR-015); camera RAW files (e.g. `.nef`) are sidecar files (FR-043, NFR-031); more than three selections are shown as three stars plus dots (FR-134). Scope (3.1, 3.2), NFR-001, NFR-003, NFR-004, NFR-010, NFR-021, NFR-022, FR-007, FR-020, FR-024, FR-054, FR-056, FR-057, FR-083, FR-086, acceptance criteria 7, 8, 24–31 and test requirements adjusted. See ADR 0003. |
 | 0.9 | 2026-12-18 | Slot view (Section 5.14, FR-150–FR-158): view of one slot's destination folder, removal from Copy and Move slots (return of moved images to the source folder), undo of removals with Ctrl+Z; opening by tile click, context menu and Ctrl+slot key; active image list for progress, count and image panel (FR-028, FR-029, FR-130); FR-082–FR-087, FR-124, FR-125, FR-131, FR-134, FR-144, FR-145, NFR-001, NFR-003, NFR-021, NFR-022, scope, glossary, acceptance criteria 29, 30, 32–36 and test requirements adjusted; change history ordered. See ADR 0004. |
+| 0.10 | 2026-12-22 | Light theme and theme setting (FR-088, FR-089, FR-060); icon top bar with reconcile in the settings menu (FR-090, FR-007, FR-009, FR-070, FR-086, FR-131); thin full-width progress strip with percentage text (FR-028); NFR-022, acceptance criteria 37–39 and test requirements adjusted. See ADR 0005. |

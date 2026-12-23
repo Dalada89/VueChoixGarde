@@ -36,6 +36,11 @@ Run these checks with generated files in a disposable source folder. The automat
 4. With Z, O, 0 or comma assigned to slots, verify `Ctrl+Z`, `Ctrl+O`, `Ctrl+0` and `Ctrl+,` keep priority over matching slot shortcuts (Undo, open-folder, reset-zoom and settings respectively); open those slots by clicking their tiles. Confirm Meta alone and Control+Meta do not open a slot view. Verify `F2` and arrow navigation continue to work in the active list.
 5. Check the banner's slot, destination and count, the slot-coloured frame and active tile, dimmed inactive tiles, and readable contrast. Do not use color alone to identify state.
 
+## Top bar
+
+1. Press Tab repeatedly from the top bar: focus moves Open → Refresh → Sort → gear menu → Help → image-panel button, each with a visible focus outline in the Light and the Dark theme.
+2. On the gear button press Enter or Space: the menu opens; arrow keys select “Settings…” or “Reconcile copy register”, Enter triggers it, Esc closes the menu.
+
 ## Results
 
 | Platform / session | Layout | Default positions correct (W/A/S/D) | Learned labels correct | ISO IntlBackslash / Backquote | Modifiers / AltGr blocked | Dead key retained prior label | Auto-repeat identified | Pass / notes |
